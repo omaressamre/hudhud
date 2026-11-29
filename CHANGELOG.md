@@ -4,6 +4,14 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.10.0 — 2026-11-29
+
+### English
+- MP3 and M4A for every video Hudhud finds on a page, not just the page itself: direct files, streams and Facebook/Instagram stories. Pick “Audio only” in the quality menu (needs the helper).
+
+### العربية
+- MP3 و M4A بقوا شغالين مع كل فيديو هدهد بيلاقيه في الصفحة، مش الصفحة نفسها بس: الملفات المباشرة والبث وستوريز فيسبوك وانستجرام. اختار «صوت بس» من قايمة الجودة (محتاج المساعد).
+
 ## 0.9.9 — 2026-11-28
 
 ### English

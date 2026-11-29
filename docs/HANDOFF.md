@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-11-28, v0.9.9**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-11-29, v0.10.0**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -152,6 +152,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.9.9**
 - Stuck “in progress” entries (browser/helper restarted) blocked updates and couldn't be cancelled. `reconcileJobs()` in background.js checks every old in-progress entry against reality (helper `active` command, `chrome.downloads.search`, the offscreen document) at startup, when the popup opens and before a self-update; `cancelJob` always marks the entry stopped. Manual fix for older versions: service-worker console → filter `in_progress` out of `jobs` in `chrome.storage.local`.
+
+**Done in 0.10.0**
+- Audio only (MP3/M4A) on every detected item card, not only the page card: the quality menu gets “Audio only · MP3/M4A” when the helper can handle the item (not live, not DRM). `downloadDetected` forces the native engine with `audioOnly`; for split stories the native engine sends the audio URL to yt-dlp `-x`. Test: tests/e2e11.py.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

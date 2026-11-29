@@ -41,7 +41,7 @@ python3 tests/serve.py "$SITE" 8765 >/tmp/hh-serve.log 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 sleep 1
-for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8; do
+for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11; do
   echo "── $t"; timeout 300 python3 "tests/$t.py"
 done
 pass "e2e"

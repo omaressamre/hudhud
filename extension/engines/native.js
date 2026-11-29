@@ -166,14 +166,16 @@ export const nativeEngine = {
       name: baseName,
     };
     let cmd, payload;
-    if (item.split) {
+    if (item.split && !audioOnly) {
       // فيسبوك/انستجرام: ffmpeg بيدمج الصورة مع الصوت (أو بينضّف الصورة لوحدها)
       cmd = 'merge';
       payload = { url: item.variants?.[variant]?.url || item.url, audioUrl: item.audio?.url || '' };
     } else {
       cmd = 'download';
+      // split item (separate picture + sound): for audio only, take the sound link
+      const url = item.split ? (item.audio?.url || item.variants?.[variant]?.url || item.url) : item.url;
       payload = {
-        url: item.url,
+        url,
         height: item.variants?.[variant]?.height || 0,
         audioOnly: !!audioOnly || !!item.audioOnly,
         audioFormat: audioFormat || '',

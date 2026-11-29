@@ -378,10 +378,14 @@ function itemCard(it) {
   const name = el('input', { class: 'input', value: names.get(it.id) ?? it.suggestedName, title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   let quality = null;
-  if (it.variants?.length > 1) {
-    quality = el('select', { class: 'select', title: t('quality') }, it.variants.map((v, i) => el('option', { value: i, text: v.label })));
+  // audio only (MP3/M4A) goes through the helper, for any video it can reach
+  const canAudio = !blocked && !it.live && !it.audioOnly && it.engines.includes('native') && it.hasAudio !== false;
+  if (it.variants?.length > 1 || canAudio) {
+    const vids = it.variants?.length ? it.variants.map((v, i) => el('option', { value: i, text: v.label })) : [el('option', { value: 0, text: t('bestQuality') })];
+    const aud = canAudio ? [el('option', { value: 'mp3', text: t('audioMp3') }), el('option', { value: 'm4a', text: t('audioM4a') })] : [];
+    quality = el('select', { class: 'select', title: t('quality') }, [...vids, ...aud]);
     if (picked.has(it.id)) quality.value = picked.get(it.id);
-    quality.addEventListener('change', () => picked.set(it.id, quality.value));
+    quality.addEventListener('change', () => { picked.set(it.id, quality.value); syncAudio(); });
   }
   let engine = null;
   if (it.engines.length > 1) {
@@ -394,7 +398,10 @@ function itemCard(it) {
     note.textContent = it.live ? t('liveNote') : eng === 'browser' && it.audio ? t('mergeNote') : eng === 'browser' && it.kind === 'hls' && !state.settings.hlsToMp4 ? t('tsNote') : '';
   };
   engine?.addEventListener('change', hint);
-  hint();
+  const isAudio = () => quality && (quality.value === 'mp3' || quality.value === 'm4a');
+  // audio only always uses the helper, so the engine choice doesn't apply
+  function syncAudio() { if (engine) { engine.disabled = isAudio(); if (isAudio()) engine.value = 'native'; } hint(); }
+  syncAudio();
   const copy = el('button', { class: 'icon-btn', title: t('copyLink'), html: icon('link') });
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(it.url); flash(t('copied')); } catch {}
@@ -407,8 +414,9 @@ function itemCard(it) {
       await send({
         type: 'download', tabId, itemId: it.id,
         baseName: name.value.trim() || it.suggestedName,
-        engine: engine ? engine.value : it.engines[0],
-        variant: quality ? Number(quality.value) : 0,
+        engine: isAudio() ? 'native' : engine ? engine.value : it.engines[0],
+        variant: quality && !isAudio() ? Number(quality.value) : 0,
+        audioFormat: isAudio() ? quality.value : '',
       });
       note.className = 'note ok';
       note.textContent = t('started');

@@ -577,11 +577,15 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   return job;
 }
 
-async function downloadDetected({ tabId, itemId: id, baseName, engine, variant }) {
+async function downloadDetected({ tabId, itemId: id, baseName, engine, variant, audioFormat = '' }) {
   const cur = await readTab(tabId);
   const item = pairItems(Object.values(cur.items).filter((i) => !i.pending)).find((i) => i.id === id);
   if (!item) throw new Error(t('errGone'));
   const pageUrl = cur.pageUrl || (await chrome.tabs.get(tabId).catch(() => ({}))).url || '';
+  // audio only (MP3/M4A) needs the helper: yt-dlp + ffmpeg pull the sound out of any video link
+  if (audioFormat === 'mp3' || audioFormat === 'm4a') {
+    return startDownload({ tabId, item, baseName, engineId: 'native', variant, audioOnly: true, audioFormat, pageUrl });
+  }
   return startDownload({ tabId, item, baseName, engineId: engine, variant, pageUrl });
 }
 
