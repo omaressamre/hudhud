@@ -12,6 +12,7 @@ const EN = {
   heroTitle: 'Saw a video?<br><em>Hudhud</em> saves it.',
   heroLead: 'An extension that spots the videos on a page while you watch and downloads them in one click: YouTube and playlists, Facebook and Instagram stories, and HLS streams as a regular MP4.',
   ctaGet: 'Get Hudhud', ctaHow: 'How do I install it?',
+  howVid: 'Step-by-step install in about a minute (Windows · Chrome and Edge)',
   tick1: 'Arabic and English', tick2: 'Dark mode', tick3: 'Collects no data',
   shotAlt: 'The Hudhud popup showing a YouTube video ready to download and three downloads in progress',
   featTitle: 'Everything you need to keep a video',

@@ -93,6 +93,9 @@ h3 small { font-weight: 400; color: var(--text-2); font-size: 14px; }
 .steps li { background: var(--bg); border: 1px solid var(--border); border-radius: 22px; padding: 26px; }
 .steps p { margin: 0; color: var(--text-2); font-size: 16px; }
 .steps .hint { margin-top: 10px; font-size: 14px; }
+.howvid { margin: 28px 0 0; scroll-margin-top: 96px; }
+.howvid video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 22px; border: 1px solid var(--border); background: #FFF6EC; box-shadow: 0 24px 60px rgba(45,30,62,.12); }
+.howvid figcaption { margin-top: 12px; text-align: center; font-size: 15px; color: var(--text-2); }
 .steps .hint a, .note a[href="#warnings"] { color: var(--coral); }
 .num { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--plum); color: #fff; font: 700 18px var(--font-brand); margin-bottom: 16px; }
 :root[data-theme="dark"] .num { background: var(--coral); }
