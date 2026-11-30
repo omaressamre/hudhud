@@ -498,7 +498,7 @@ async function jobView(j) {
     status = t('jobDownloading');
     const known = j.percent >= 0 && j.speed !== undefined;
     pctText = known || j.mode === 'hls' ? pct + '%' : '';
-    detail = [j.items > 1 ? t('itemOf', j.item, j.items) : '', !known ? fmtSize(j.downloaded) : '', j.speed, j.eta ? t('timeLeft', j.eta) : '', j.part > 1 ? t('partN', j.part) : ''].filter(Boolean).join(' · ');
+    detail = [j.items > 1 ? t('itemOf', j.item, j.items) : '', j.total > 0 && j.downloaded > 0 ? `${fmtSize(j.downloaded)} / ${fmtSize(j.total)}` : j.downloaded > 0 ? fmtSize(j.downloaded) : '', j.speed, j.eta ? t('timeLeft', j.eta) : '', j.part > 1 ? t('partN', j.part) : ''].filter(Boolean).join(' · ');
     if (!detail && j.state === 'in_progress' && !j.percent) status = t('starting');
   }
   let act;

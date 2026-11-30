@@ -13,7 +13,7 @@ threading.Thread(target=reader, daemon=True).start()
 def send(o):
     b = json.dumps(o).encode(); p.stdin.write(struct.pack('<I', len(b)) + b); p.stdin.flush()
 u = 'http://127.0.0.1:8765/thumbs/direct.mp4?isoseg=1'
-send({'id': '1', 'cmd': 'download', 'jobId': 'v', 'url': u, 'name': 'li-video'})
+send({'id': '1', 'cmd': 'download', 'jobId': 'v', 'url': os.environ.get('ISO_URL', u), 'name': 'li-video'})
 send({'id': '2', 'cmd': 'download', 'jobId': 'a', 'url': u, 'name': 'li-audio', 'audioOnly': True, 'audioFormat': 'mp3'})
 send({'id': '3', 'cmd': 'download', 'jobId': 'm', 'url': u, 'name': 'li-m4a', 'audioOnly': True, 'audioFormat': 'm4a'})
 for _ in range(60):
@@ -21,6 +21,8 @@ for _ in range(60):
     time.sleep(0.5)
 p.stdin.close(); p.wait(timeout=10)
 fails = 0
+prog = [m for m in msgs if m.get('event') == 'progress' and m.get('jobId') == 'v']
+print('last progress:', {k: prog[-1].get(k) for k in ('percent', 'speed', 'eta', 'downloaded', 'total')} if prog else None)
 for j in ('v', 'a', 'm'):
     end = [m for m in msgs if m.get('jobId') == j and m.get('event') in ('done', 'error')]
     f = end and end[-1].get('file') or ''

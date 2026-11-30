@@ -4,6 +4,16 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.10.2 — 2026-11-30
+
+### English
+- Downloads show their size (downloaded / total) next to the speed and the time left.
+- LinkedIn and other videos saved through ffmpeg now show a real speed, size and time left, not “1.3x”.
+
+### العربية
+- التحميلات بقت بتكتب الحجم (اتحمّل قد إيه من قد إيه) جنب السرعة والوقت الفاضل.
+- فيديوهات لينكد إن وغيرها اللي بتتحفظ بـ ffmpeg بقت بتكتب السرعة والحجم والوقت الفاضل بجد، مش «1.3x».
+
 ## 0.10.1 — 2026-11-30
 
 ### English

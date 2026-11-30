@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const Version = "0.10.1"
+const Version = "0.10.2"
 
 type Req struct {
 	ID        string `json:"id"`
@@ -941,7 +941,7 @@ func runMerge(q *Req, j *job, outDir, name string) {
 		errLines []string
 		last     time.Time
 		size     float64
-		speed    string
+		start    = time.Now()
 	)
 	pump(stdout, stderr, func(line, src string) {
 		if src == "stderr" {
@@ -966,8 +966,6 @@ func runMerge(q *Req, j *job, outDir, name string) {
 		switch k {
 		case "total_size":
 			size = num(v)
-		case "speed":
-			speed = strings.TrimSpace(v)
 		case "out_time_us", "out_time_ms": // الاتنين بالميكروثانية في ffmpeg
 			t := num(v) / 1e6
 			pct := -1.0
@@ -981,7 +979,19 @@ func runMerge(q *Req, j *job, outDir, name string) {
 				return
 			}
 			last = time.Now()
-			event(q.JobID, "progress", map[string]any{"percent": pct, "speed": speed, "downloaded": size, "total": -1, "part": 1})
+			// ffmpeg only knows the time it reached; turn the bytes written so far into a speed,
+			// an estimated total size and the time left, like yt-dlp shows them
+			ev := map[string]any{"percent": pct, "speed": "", "eta": "", "downloaded": size, "total": -1, "part": 1}
+			if el := time.Since(start).Seconds(); el > 1 && size > 0 {
+				rate := size / el
+				ev["speed"] = fmtRate(rate)
+				if pct > 1 {
+					total := size * 100 / pct
+					ev["total"] = total
+					ev["eta"] = fmtClock((total - size) / rate)
+				}
+			}
+			event(q.JobID, "progress", ev)
 		}
 	})
 	err = cmd.Wait()
@@ -991,6 +1001,27 @@ func runMerge(q *Req, j *job, outDir, name string) {
 	finish(q, j, err, ffmpegErrors(errLines), func() map[string]any {
 		return map[string]any{"file": out, "files": 1}
 	}, func() { os.Remove(out) })
+}
+
+func fmtRate(bps float64) string {
+	u := []string{"B/s", "KiB/s", "MiB/s", "GiB/s"}
+	i := 0
+	for bps >= 1024 && i < len(u)-1 {
+		bps /= 1024
+		i++
+	}
+	return fmt.Sprintf("%.2f%s", bps, u[i])
+}
+
+func fmtClock(sec float64) string {
+	if sec < 0 {
+		sec = 0
+	}
+	n := int(sec + 0.5)
+	if n >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", n/3600, n/60%60, n%60)
+	}
+	return fmt.Sprintf("%02d:%02d", n/60, n%60)
 }
 
 func ffmpegErrors(lines []string) []string {
