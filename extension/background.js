@@ -470,6 +470,8 @@ async function buildMenus() {
     chrome.contextMenus.create({ id: 'hh-link', title: t('ctxLink'), contexts: ['link'] });
     chrome.contextMenus.create({ id: 'hh-page', title: t('ctxPage'), contexts: ['page'] });
     chrome.contextMenus.create({ id: 'hh-page-mp3', title: t('ctxPageMp3'), contexts: ['page'] });
+    // right-click on the Hudhud icon in the toolbar
+    chrome.contextMenus.create({ id: 'hh-check-update', title: t('checkUpdates'), contexts: ['action'] });
   });
 }
 chrome.runtime.onInstalled.addListener((details) => {
@@ -480,8 +482,18 @@ chrome.runtime.onInstalled.addListener((details) => {
 chrome.runtime.onStartup.addListener(() => { buildMenus(); checkHelperUpdate(); reconcileJobs().catch(() => {}); });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'hh-check-update') return checkUpdateFromMenu();
   contextDownload(info, tab).catch((e) => toast(t('brand'), String(e.message || e)));
 });
+
+// right-click the icon → Check for updates: if there's one, open the popup where “Update now” is waiting
+async function checkUpdateFromMenu() {
+  const latest = await checkHelperUpdate(true);
+  if (latest) {
+    try { await chrome.action.openPopup(); return; } catch {} // needs Chrome 127+; otherwise say it
+    toast(t('brand'), t('updateFound', latest));
+  } else toast(t('brand'), latest === '' ? t('upToDate') : t('updateCheckFailed'));
+}
 
 async function contextDownload(info, tab) {
   const tabId = tab?.id;
@@ -766,10 +778,10 @@ async function isManagedInstall(info) {
   } catch { return false; }
 }
 
-async function checkHelperUpdate(force = false) {
+async function checkHelperUpdate(force = false, maxAge = 12 * 3600_000) {
   try {
     const { helperUpdateAt = 0 } = await chrome.storage.local.get('helperUpdateAt');
-    if (!force && Date.now() - helperUpdateAt < 12 * 3600_000) return null;
+    if (!force && Date.now() - helperUpdateAt < maxAge) return null;
     let info = await nativeInfo(true);
     // the first ping after the browser starts can be slow (yt-dlp/antivirus); try once more
     if (!info) { await new Promise((r) => setTimeout(r, 4000)); info = await nativeInfo(true); }
@@ -971,6 +983,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'scheme': setScheme(!!msg.dark); return false;
     case 'uiLang': reply(getSettings().then((s) => s.uiLang || 'auto')); return true;
     case 'checkUpdate': reply(checkHelperUpdate(true)); return true;
+    // the popup asks every time it opens; at most one real check every 30 minutes
+    case 'checkUpdateSoon': reply(checkHelperUpdate(false, 30 * 60_000)); return true;
     case 'selfUpdate': reply(selfUpdate()); return true;
     case 'refreshManaged': reply(refreshManaged()); return true;
     case 'installStatus': reply(installStatus()); return true;

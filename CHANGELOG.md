@@ -4,6 +4,16 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.10.3 — 2026-11-30
+
+### English
+- Hudhud checks for a new version every time you open it (at most every 30 minutes), so “Update now” shows up without going to the settings.
+- Right-click the Hudhud icon → “Check for updates” to check right away.
+
+### العربية
+- هدهد بقى بيدور على إصدار جديد كل ما تفتحه (مرة كل نص ساعة بالكتير)، فزرار «حدّث دلوقتي» بيظهرلك من غير ما تدخل الإعدادات.
+- كليك يمين على أيقونة هدهد ← «تحقق من التحديثات» عشان يدور على طول.
+
 ## 0.10.2 — 2026-11-30
 
 ### English

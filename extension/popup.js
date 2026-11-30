@@ -594,6 +594,7 @@ async function init() {
     tabId = tab?.id;
   }
   await Promise.all([loadState(), loadJobs()]);
+  send({ type: 'checkUpdateSoon' }).catch(() => {}); // a new version shows up here without visiting the settings
   send({ type: 'reconcileJobs' }).catch(() => {}); // drop "in progress" entries that nothing is downloading any more
   setInterval(loadState, 2000);
   setInterval(loadJobs, 1000);

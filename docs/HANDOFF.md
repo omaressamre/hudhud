@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-11-30, v0.10.2**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-11-30, v0.10.3**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -161,6 +161,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.10.2**
 - ffmpeg jobs (`runMerge`) report speed in bytes/s, an estimated total (bytes ÷ percent) and the time left, instead of ffmpeg's “1.3x”. The popup shows “downloaded / total” for every running download.
+
+**Done in 0.10.3**
+- Update check without the settings page: the popup sends `checkUpdateSoon` on open (`checkHelperUpdate(false, 30 min)`; the banner appears through the 1 s `loadJobs` poll). Toolbar icon right-click menu `hh-check-update` (contexts `action`) forces a check and opens the popup (`chrome.action.openPopup`, toast as fallback).
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).
