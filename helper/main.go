@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const Version = "0.10.0"
+const Version = "0.10.1"
 
 type Req struct {
 	ID        string `json:"id"`
@@ -824,6 +824,17 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 	})
 	err = cmd.Wait()
+	// Some servers (LinkedIn) send a plain video with a type like "video/iso.segment"; yt-dlp then
+	// refuses the odd extension for safety. A single direct link doesn't need yt-dlp: ffmpeg saves it.
+	if err != nil && !j.isCanceled() && !q.Playlist && unsafeExt(errLines) && tool("ffmpeg") != "" {
+		log.Printf("job %s: unusual extension from the server, saving with ffmpeg instead", q.JobID)
+		if name == "" {
+			name = "video"
+		}
+		removePartials(outDir, name)
+		runMerge(q, j, outDir, name)
+		return
+	}
 	finish(q, j, err, errLines, func() map[string]any {
 		out := map[string]any{"files": len(files)}
 		switch {
@@ -838,6 +849,15 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 			removePartials(outDir, name)
 		}
 	})
+}
+
+func unsafeExt(lines []string) bool {
+	for _, l := range lines {
+		if strings.Contains(l, "is unusual and will be skipped") || strings.Contains(l, "unsafe file extension") {
+			return true
+		}
+	}
+	return false
 }
 
 func finish(q *Req, j *job, err error, errLines []string, doneData func() map[string]any, cleanup func()) {
@@ -862,7 +882,15 @@ func finish(q *Req, j *job, err error, errLines []string, doneData func() map[st
 var durRe = regexp.MustCompile(`Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)`)
 
 func runMerge(q *Req, j *job, outDir, name string) {
-	out := uniquePath(filepath.Join(outDir, name+".mp4"))
+	audio := q.AudioOnly || q.AudioFormat != ""
+	ext := "mp4"
+	if audio {
+		ext = "m4a"
+		if q.AudioFormat == "mp3" {
+			ext = "mp3"
+		}
+	}
+	out := uniquePath(filepath.Join(outDir, name+"."+ext))
 	hdr := ""
 	if q.UserAgent != "" {
 		hdr += "User-Agent: " + q.UserAgent + "\r\n"
@@ -881,10 +909,18 @@ func runMerge(q *Req, j *job, outDir, name string) {
 		}
 		args = append(args, "-i", u)
 	}
-	if q.AudioURL != "" {
-		args = append(args, "-map", "0:v:0", "-map", "1:a:0")
+	switch {
+	case audio && ext == "mp3":
+		args = append(args, "-vn", "-c:a", "libmp3lame", "-q:a", "0")
+	case audio:
+		args = append(args, "-vn", "-c:a", "copy", "-movflags", "+faststart")
+	default:
+		if q.AudioURL != "" {
+			args = append(args, "-map", "0:v:0", "-map", "1:a:0")
+		}
+		args = append(args, "-c", "copy", "-movflags", "+faststart")
 	}
-	args = append(args, "-c", "copy", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", out)
+	args = append(args, "-progress", "pipe:1", "-nostats", out)
 
 	cmd := exec.Command(tool("ffmpeg"), args...)
 	cmd.Dir = outDir

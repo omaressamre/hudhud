@@ -4,6 +4,14 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.10.1 — 2026-11-30
+
+### English
+- Fixed LinkedIn videos (and other sites) failing with “The extracted extension is unusual and will be skipped”. Hudhud now saves them normally, as video or MP3.
+
+### العربية
+- اتصلحت مشكلة فيديوهات لينكد إن (ومواقع تانية) اللي كانت بتفشل برسالة «The extracted extension is unusual». هدهد بقى بيحفظها عادي، فيديو أو MP3.
+
 ## 0.10.0 — 2026-11-29
 
 ### English

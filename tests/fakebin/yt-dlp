@@ -9,6 +9,8 @@ if 'ytfail' in url:
     if not any(x.startswith('deno:') for x in a):
         print('WARNING: [youtube] No supported JavaScript runtime could be found.', file=sys.stderr)
         print('ERROR: [youtube] SYm2jmVIQek: Requested format is not available. Use --list-formats for a list of available formats', file=sys.stderr); sys.exit(1)
+if 'isoseg' in url:  # LinkedIn sends plain videos as "video/iso.segment"
+    print("ERROR: The extracted extension ('iso.segment') is unusual and will be skipped for safety reasons. If you believe this is an error, please report this issue", file=sys.stderr); sys.exit(1)
 if 'fail' in url and 'ytfail' not in url: print('ERROR: [generic] Unsupported URL: ' + url, file=sys.stderr); sys.exit(1)
 if '-J' in a and '--yes-playlist' in a and 'list=' in url:
     print(json.dumps({'_type': 'playlist', 'title': 'قايمة تجريبية', 'entries': [{}]*12})); sys.exit(0)
