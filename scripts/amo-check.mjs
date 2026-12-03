@@ -15,3 +15,9 @@ for (const path of ['accounts/profile/', `addons/addon/${encodeURIComponent(guid
     console.log(`${r.status} ${path} → ${text.slice(0, 400)}`);
   } catch (e) { console.log(`ERR ${path} → ${e.message}`); }
 }
+// the call that failed: an empty upload. Allowed → 400 (no file); refused → 403 with AMO's reason
+try {
+  const fd = new FormData(); fd.append('channel', 'unlisted');
+  const r = await fetch('https://addons.mozilla.org/api/v5/addons/upload/', { method: 'POST', body: fd, headers: { Authorization: `JWT ${jwt()}` } });
+  console.log(`${r.status} addons/upload/ → ${(await r.text()).replace(/\s+/g, ' ').slice(0, 600)}`);
+} catch (e) { console.log(`ERR addons/upload/ → ${e.message}`); }
