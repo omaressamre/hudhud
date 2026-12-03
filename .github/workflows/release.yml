@@ -41,8 +41,13 @@ jobs:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           if [ -z "$AMO_JWT_ISSUER" ]; then echo "::warning::No AMO keys: Firefox add-on not signed"; exit 0; fi
-          npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
-            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+          # AMO sometimes refuses GitHub's runners for a while: try 3 times, a minute apart
+          for try in 1 2 3; do
+            npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
+              --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" && break
+            [ "$try" = 3 ] && { node scripts/amo-check.mjs "$(node -p "require('./dist/firefox/manifest.json').browser_specific_settings.gecko.id")"; exit 1; }
+            sleep 60
+          done
           mv dist/ff/*.xpi "dist/hudhud-$TAG-firefox.xpi"
           node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
           ( cd dist && sha256sum "hudhud-$TAG-firefox.xpi" >> SHA256SUMS.txt )
