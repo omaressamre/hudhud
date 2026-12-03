@@ -1,0 +1,57 @@
+# 0.11 popup layout: MP3 button works on item cards, other videos fold away under the page card,
+# and the no-helper screen (comparison + OS picker). Screenshots for a human look.
+import asyncio, json, os, shutil, glob
+from playwright.async_api import async_playwright
+from common import EXT, HOST, SHOTS
+env = {k: v for k, v in os.environ.items() if 'proxy' not in k.lower()}
+ARGS = ['--headless=new', '--no-proxy-server', '--host-resolver-rules=MAP www.youtube.com 127.0.0.1, MAP *.fbcdn.net 127.0.0.1', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}']
+def profile(path, helper):
+    shutil.rmtree(path, ignore_errors=True); os.makedirs(path + '/NativeMessagingHosts')
+    if helper:
+        json.dump({"name": "com.hudhud.helper", "description": "x", "path": HOST, "type": "stdio",
+                   "allowed_origins": ["chrome-extension://gdcallopdofegjbibhflneideofehmpk/"]}, open(path + '/NativeMessagingHosts/com.hudhud.helper.json', 'w'))
+def last_args():
+    fs = sorted(glob.glob('/tmp/fake-args-*.json'), key=os.path.getmtime)
+    return json.load(open(fs[-1])) if fs else []
+async def run(p, helper):
+    path = '/tmp/vs-prof12' + ('h' if helper else 'n'); profile(path, helper)
+    ctx = await p.chromium.launch_persistent_context(path, executable_path='/usr/bin/google-chrome', headless=True, env=env, args=ARGS)
+    sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
+    await asyncio.sleep(1.5); ext = sw.url.split('/')[2]
+    fails = 0
+    async def popup(url, shot, h=760):
+        pg = await ctx.new_page(); await pg.goto(url); await pg.wait_for_timeout(3000)
+        tab = await sw.evaluate(f"(async()=> (await chrome.tabs.query({{url:'{url}'}}))[0].id)()")
+        pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': h})
+        await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(2500)
+        await pop.screenshot(path=f'{SHOTS}/{shot}.png')
+        return pop
+    if helper:
+        for f in glob.glob('/tmp/fake-args-*.json'): os.remove(f)
+        pop = await popup('http://127.0.0.1:8765/thumbs.html', 'v11_items')
+        await pop.click('.item .qsel.mp3'); await pop.wait_for_timeout(1500)
+        a = last_args(); ok = '-x' in a and 'mp3' in a
+        print('  item MP3 button →', 'yt-dlp -x mp3' if ok else a[:6]); fails += not ok
+        pop = await popup('http://127.0.0.1:8765/index.html', 'v11_generic')
+        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://127.0.0.1:8765/index.html'}))[0].id)()")
+        await pop.evaluate(f"chrome.runtime.sendMessage({{type:'probePage',tabId:{tab}}})"); await pop.reload(); await pop.wait_for_timeout(2500)
+        await pop.screenshot(path=f'{SHOTS}/v11_page.png')
+        folded = await pop.evaluate("!!document.querySelector('.others') && !document.querySelector('#items .item')")
+        await pop.click('.others'); await pop.wait_for_timeout(300)
+        opened = await pop.evaluate("document.querySelectorAll('#items .item').length")
+        print('  other videos folded:', folded, '· after click:', opened); fails += (not folded) + (not opened)
+        await pop.click('#pageCard .qsel.mp3'); await pop.wait_for_timeout(1500)
+        a = last_args(); ok = 'mp3' in a
+        print('  page MP3 button →', 'mp3' if ok else a[:6]); fails += not ok
+        await pop.screenshot(path=f'{SHOTS}/v11_page_after.png')
+    else:
+        pop = await popup('http://www.youtube.com:8765/watch?v=abcDEF12345', 'v11_nohelper', 820)
+        n = await pop.evaluate("document.querySelectorAll('.compare .cap').length")
+        print('  no-helper comparison rows:', n); fails += n != 5
+    await ctx.close()
+    return fails
+async def main():
+    async with async_playwright() as p:
+        fails = await run(p, True) + await run(p, False)
+    print('FAILS', fails); raise SystemExit(1 if fails else 0)
+asyncio.run(main())

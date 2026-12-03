@@ -254,6 +254,36 @@
   "helperBody": {
     "message": "Bilgisayarınızda çalışan, yüksek kalitede indiren ve video ile sesi birleştiren küçük bir uygulama. Kurulumu bir dakika sürer."
   },
+  "helperHeroTitle": {
+    "message": "Hudhud çalışıyor, ama yarı güçte"
+  },
+  "helperHeroBody": {
+    "message": "Yardımcıyı bir kez kurun, tüm siteler açılsın."
+  },
+  "helperNow": {
+    "message": "Şu an"
+  },
+  "helperWith": {
+    "message": "Yardımcıyla"
+  },
+  "capDirect": {
+    "message": "Doğrudan MP4 dosyaları"
+  },
+  "capHls": {
+    "message": "Yayınlar (HLS)"
+  },
+  "capSites": {
+    "message": "YouTube, Facebook, X"
+  },
+  "capMp3": {
+    "message": "Her videodan MP3"
+  },
+  "capHd": {
+    "message": "4K’ya kadar kalite"
+  },
+  "helperHint": {
+    "message": "Bir dakika: $1 dosyasını açın ve buraya dönün."
+  },
   "helperDownload": {
     "message": "$1 için yardımcıyı indir"
   },

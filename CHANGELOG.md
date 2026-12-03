@@ -4,6 +4,22 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.11.0 — 2026-12-03
+
+### English
+- A cleaner popup: the page's main video comes first with a big Download button, and the other videos on the page fold away under one line.
+- An MP3 button on every video, one click.
+- Each video shows its quality and size, without technical labels.
+- “Done” and “Download stopped” are now a slim strip at the top instead of a big card.
+- Without the helper, the popup shows what works now and what the helper adds.
+
+### العربية
+- البوب أب بقى أبسط: الفيديو الأساسي بتاع الصفحة أول حاجة وتحته زرار تحميل كبير، وباقي الفيديوهات متلمّة تحت سطر واحد.
+- زرار MP3 جنب كل فيديو، بضغطة واحدة.
+- كل فيديو بيكتب الجودة والحجم بس، من غير كلام تقني.
+- «خلصنا» و«التحميل وقف» بقوا شريط صغير فوق بدل الكارت الكبير.
+- من غير المساعد، البوب أب بيوضح إيه اللي شغال دلوقتي وإيه اللي المساعد هيضيفه.
+
 ## 0.10.3 — 2026-11-30
 
 ### English

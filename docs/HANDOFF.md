@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-11-30, v0.10.3**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-03, v0.11.0**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -164,6 +164,14 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.10.3**
 - Update check without the settings page: the popup sends `checkUpdateSoon` on open (`checkHelperUpdate(false, 30 min)`; the banner appears through the 1 s `loadJobs` poll). Toolbar icon right-click menu `hh-check-update` (contexts `action`) forces a check and opens the popup (`chrome.action.openPopup`, toast as fallback).
+
+**Done in 0.11.0 (popup redesign, approved mockup: https://claude.ai/artifact/SspT551GwF495pkoNt8usm)**
+- Outcome block → `.strip` (done / error) with a close button that writes `ackOutcome`.
+- Page card: quality pill + MP3 button + more on one row, full-width Download below. MP3 button = one-off MP3 download (doesn't change the remembered quality).
+- Detected items: plain meta (quality · size), action row [quality select only when there is a real choice] [MP3] [Download]; engine/name/copy stay behind a click on the title. `groupItems()` merges direct MP4s with the same title + length and different heights into one card (each quality downloads its own item id).
+- With a page card, other videos fold under `.others` (state `othersOpen`, per popup).
+- No-helper: `helperBanner()` = mascot + comparison grid (strings helperHero*, helperNow/With, cap*) + OS picker + hint.
+- Test: tests/e2e12.py (screenshots v11_*.png in /tmp/hh-test-shots).
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

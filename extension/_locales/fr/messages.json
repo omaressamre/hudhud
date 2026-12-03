@@ -254,6 +254,36 @@
   "helperBody": {
     "message": "Une petite application sur votre ordinateur qui télécharge en haute qualité et réunit vidéo et audio. L’installation prend une minute."
   },
+  "helperHeroTitle": {
+    "message": "Hudhud marche, à moitié"
+  },
+  "helperHeroBody": {
+    "message": "Installez l’assistant une fois et tous les sites s’ouvrent."
+  },
+  "helperNow": {
+    "message": "Maintenant"
+  },
+  "helperWith": {
+    "message": "Avec l’assistant"
+  },
+  "capDirect": {
+    "message": "Fichiers MP4 directs"
+  },
+  "capHls": {
+    "message": "Flux (HLS)"
+  },
+  "capSites": {
+    "message": "YouTube, Facebook, X"
+  },
+  "capMp3": {
+    "message": "MP3 de n’importe quelle vidéo"
+  },
+  "capHd": {
+    "message": "Qualité jusqu’à 4K"
+  },
+  "helperHint": {
+    "message": "Une minute : ouvrez $1 et revenez ici."
+  },
   "helperDownload": {
     "message": "Télécharger l’assistant pour $1"
   },

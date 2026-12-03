@@ -120,7 +120,16 @@ function helperBanner() {
   const page = state.items.find((i) => i.kind === 'page');
   const os = osPick || currentOs();
   const wrap = el('div', { class: 'list' });
-  wrap.append(banner('warning', 'plug', page ? t('helperTitle', page.site || 'YouTube') : t('helperTitleGeneric'), t('helperBody')));
+  wrap.append(el('div', { class: 'block helper' }, [
+    mascot('sleepy', 84),
+    el('h3', { text: page ? t('helperTitle', page.site || 'YouTube') : t('helperHeroTitle') }),
+    el('p', { text: t('helperHeroBody') }),
+  ]));
+  const cap = (ic, txt) => el('div', { class: 'cap' }, [iconEl(ic), el('span', { text: txt })]);
+  wrap.append(el('div', { class: 'compare' }, [
+    el('div', {}, [el('small', { text: t('helperNow') }), cap('check', t('capDirect')), cap('check', t('capHls'))]),
+    el('div', { class: 'on' }, [el('small', { text: t('helperWith') }), cap('plus', t('capSites')), cap('plus', t('capMp3')), cap('plus', t('capHd'))]),
+  ]));
   const picker = el('div', { class: 'os' });
   for (const id of ['win', 'mac', 'linux']) {
     picker.append(el('button', { class: id === os ? 'on' : '', onclick: () => { osPick = id; renderBanners(); } }, [
@@ -130,7 +139,7 @@ function helperBanner() {
   wrap.append(picker);
   wrap.append(btn('primary', t('helperDownload', OS_LABEL[os]), () => openReleaseAsset(os), { class: 'btn btn-primary wide' }));
   const file = os === 'mac' ? 'install.command' : os === 'win' ? 'install.bat' : 'install.sh';
-  wrap.append(el('div', { class: 'steps' }, [el('span', { text: t('helperStep1', file) }), el('span', { text: t('helperStep2') }), el('span', { text: t('helperStep3') })]));
+  wrap.append(el('p', { class: 'hint', text: t('helperHint', file) }));
   return wrap;
 }
 let updating = false;
@@ -160,24 +169,28 @@ function renderOutcome() {
   const last = jobs.filter((j) => j.endedAt).sort((a, b) => b.endedAt - a.endedAt)[0];
   const fresh = last && Date.now() - last.endedAt < 90_000 && !local.ackOutcome?.includes(last.jobId);
   let node = null;
+  // a slim strip, so the videos stay at the top of the popup
+  const ack = () => { local.ackOutcome = [...(local.ackOutcome || []), last.jobId].slice(-20); chrome.storage.local.set({ ackOutcome: local.ackOutcome }); keys.outcome = ''; renderOutcome(); renderEmpty(); };
+  const close = () => el('button', { class: 'x', title: t('dismiss'), html: icon('x'), onclick: ack });
   if (!running && fresh && last.state === 'complete') {
     const n = jobs.filter((j) => j.state === 'complete' && Date.now() - j.endedAt < 90_000).length;
-    node = el('div', { class: 'block done' }, [
-      mascot('done', 104), el('h3', { text: t('doneTitle') }),
-      n > 1 ? el('p', { text: t('filesN', fmtNum(n)) }) : null,
-      el('div', { class: 'acts' }, [
-        btn('ghost', t('clearList'), clearFinished),
-        btn('primary', t('openDownloads'), () => send({ type: 'openFolder' }).catch(() => {})),
+    node = el('div', { class: 'strip done' }, [
+      mascot('done', 34),
+      el('div', { class: 'txt' }, [
+        el('b', { text: n > 1 ? `${t('doneTitle')} · ${t('filesN', fmtNum(n))}` : t('doneTitle') }),
+        el('div', { class: 'acts' }, [el('button', { class: 'link', text: t('openDownloads'), onclick: () => send({ type: 'openFolder' }).catch(() => {}) })]),
       ]),
+      close(),
     ]);
   } else if (!running && fresh && last.state === 'interrupted' && last.error !== 'CANCELED') {
     const acts = [];
-    if (last.req) acts.push(btn('primary', t('retry'), () => retry(last.jobId)));
-    if (last.req && last.engine === 'browser' && hasNative()) acts.push(btn('secondary', t('useHelper'), () => retry(last.jobId, 'native')));
-    acts.push(btn('ghost', t('reportProblem'), reportProblem));
-    node = el('div', { class: 'block error' }, [
-      mascot('error', 104), el('h3', { text: t('errorTitle') }), el('p', { text: jobError(last), title: last.error || '' }),
-      acts.length ? el('div', { class: 'acts' }, acts) : null,
+    if (last.req) acts.push(el('button', { class: 'link', text: t('retry'), onclick: () => retry(last.jobId) }));
+    if (last.req && last.engine === 'browser' && hasNative()) acts.push(el('button', { class: 'link', text: t('useHelper'), onclick: () => retry(last.jobId, 'native') }));
+    acts.push(el('button', { class: 'link muted', text: t('reportProblem'), onclick: reportProblem }));
+    node = el('div', { class: 'strip error' }, [
+      mascot('error', 34),
+      el('div', { class: 'txt' }, [el('b', { text: t('errorTitle') + '. ' }), el('span', { text: jobError(last), title: last.error || '' }), el('div', { class: 'acts' }, acts)]),
+      close(),
     ]);
   }
   const k = node ? last.jobId + last.state + running : '';
@@ -283,7 +296,8 @@ function renderPage() {
   const name = el('input', { class: 'input name', placeholder: t('fileNameHint'), value: names.get(it.id) ?? '', title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   const note = el('div', { class: 'note' + (it.probeError ? ' err' : ''), text: it.probeError ? `${t('errQualities')}: ${it.probeError}` : it.live ? t('liveNote') : '' });
-  const dlBtn = btn('primary', t('download'), async () => {
+  const dlBtn = el('button', { class: 'btn btn-primary grow big', disabled: !hasNative() }, [iconEl('download'), t('download')]);
+  dlBtn.addEventListener('click', async () => {
     dlBtn.disabled = true;
     const v = picked.get(it.id);
     try {
@@ -299,7 +313,9 @@ function renderPage() {
       loadJobs();
     } catch (e) { note.className = 'note err'; note.textContent = e.message; }
     setTimeout(() => { dlBtn.disabled = false; }, 1200);
-  }, { disabled: !hasNative() });
+  });
+  // one click: the same download as MP3 (the quality menu keeps M4A and the rest)
+  const mp3 = it.hasAudio !== false && !it.live ? el('button', { class: 'qsel mp3', title: t('audioMp3'), disabled: !hasNative(), onclick: () => { const prev = picked.get(it.id); picked.set(it.id, 'mp3'); dlBtn.click(); picked.set(it.id, prev); } }, [iconEl('music'), 'MP3']) : null;
   const cover = el('div', { class: 'cover' + (it.short ? ' short' : '') }, [
     it.thumb ? el('img', { src: it.thumb, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null,
     it.duration ? el('span', { class: 'dur', text: fmtDur(it.duration) }) : null,
@@ -309,7 +325,8 @@ function renderPage() {
     el('div', { class: 'title', text: it.title || it.suggestedName || it.url }),
     el('div', { class: 'sub', text: [it.channel, it.site, it.short ? t('shorts') : ''].filter(Boolean).join(' · ') }),
     name,
-    el('div', { class: 'acts' }, [q, el('button', { class: 'icon-btn', title: t('more'), html: icon('more'), onclick: () => { openOpts.has(it.id) ? openOpts.delete(it.id) : openOpts.add(it.id); keys.page = ''; renderPage(); } }), el('span', { class: 'grow' }), dlBtn]),
+    el('div', { class: 'acts' }, [q, mp3, el('button', { class: 'icon-btn', title: t('more'), html: icon('more'), onclick: () => { openOpts.has(it.id) ? openOpts.delete(it.id) : openOpts.add(it.id); keys.page = ''; renderPage(); } })]),
+    dlBtn,
   ]);
   out.push(card);
   if (it.playlistCount > 0 && !it.isPlaylist) {
@@ -330,29 +347,47 @@ async function dismissPlaylist(id) {
 }
 
 // ───────── detected items ─────────
-function itemMeta(it, host) {
-  const chips = [];
-  const quality = it.variants?.[0]?.label;
-  if (quality) chips.push(el('bdi', { text: quality }));
-  if (it.live) chips.push(el('span', { class: 'chip live', text: t('live') }));
-  if (it.split || it.audio) chips.push(el('span', { class: 'chip story', text: t('withAudio') }));
-  else if (it.kind === 'hls' && it.engines.includes('browser') && state.settings.hlsToMp4) chips.push(el('span', { class: 'chip stream', text: 'HLS → MP4' }));
-  else if (it.audioOnly) chips.push(el('span', { class: 'chip', text: t('audioOnly') }));
-  else chips.push(el('span', { class: 'chip', text: (it.kind === 'direct' ? (it.ext || 'mp4') : it.kind).toUpperCase() }));
-  const size = it.kind === 'direct' && !it.split ? fmtSize(it.size) : '';
-  if (size) chips.push(el('bdi', { text: size }));
-  if (host) chips.push(el('bdi', { text: host }));
-  return chips;
+/** what the user cares about: quality · size (no stream types or hosts) */
+function itemMeta(it) {
+  const parts = [];
+  if (it.live) parts.push(el('span', { class: 'chip live', text: t('live') }));
+  if (it.audioOnly) parts.push(el('span', { text: t('audioOnly') }));
+  const q = it.variants?.[0]?.label || (it.height ? it.height + 'p' : '');
+  const size = !it.split ? fmtSize(it.size) : '';
+  const txt = [q, size].filter(Boolean).join(' · '); // the length is already on the thumbnail
+  if (txt) parts.push(el('bdi', { text: txt }));
+  return parts;
 }
+/** the same video saved by the site in several sizes (e.g. 360.mp4, 720.mp4): one card with a quality choice */
+export function groupItems(items) {
+  const out = [], seen = new Map();
+  for (const it of items) {
+    const key = it.kind === 'direct' && !it.split && it.height && it.duration && (it.title || it.suggestedName)
+      ? (it.title || it.suggestedName) + '|' + Math.round(it.duration) : null;
+    const g = key && seen.get(key);
+    if (g && !g.members.some((m) => m.height === it.height)) { g.members.push(it); continue; }
+    const ng = { ...it, members: [it] };
+    if (key) seen.set(key, ng);
+    out.push(ng);
+  }
+  for (const g of out) g.members.sort((a, b) => (b.height || 0) - (a.height || 0));
+  return out;
+}
+let othersOpen = false;
 function renderItems() {
   const items = (state?.items || []).filter((i) => i.kind !== 'page');
-  const k = JSON.stringify(items.map((i) => [i.id, i.variants?.length, i.size, i.thumb, i.title, i.engines, i.drm, openOpts.has(i.id)])) + hasNative() + state?.settings.defaultEngine;
+  const k = JSON.stringify(items.map((i) => [i.id, i.variants?.length, i.size, i.thumb, i.title, i.engines, i.drm, i.height, i.duration, openOpts.has(i.id)])) + hasNative() + state?.settings.defaultEngine + othersOpen;
   if (k === keys.items) return;
   keys.items = k;
   const box = $('#items');
   const nodes = [];
-  if (items.length && state.items.some((i) => i.kind === 'page')) nodes.push(el('div', { class: 'label', text: t('otherVideos', fmtNum(items.length)) }));
-  for (const it of items) nodes.push(itemCard(it));
+  const groups = groupItems(items);
+  // on YouTube & co. the page's own video comes first; the rest wait behind one line
+  if (groups.length && state.items.some((i) => i.kind === 'page')) {
+    nodes.push(el('button', { class: 'others' + (othersOpen ? ' on' : ''), onclick: () => { othersOpen = !othersOpen; renderItems(); } }, [el('span', { text: t('otherVideos', fmtNum(groups.length)) }), iconEl('chevron')]));
+    if (!othersOpen) { box.replaceChildren(...nodes); return; }
+  }
+  for (const g of groups) nodes.push(itemCard(g));
   box.replaceChildren(...nodes);
 }
 function itemCard(it) {
@@ -368,6 +403,7 @@ function itemCard(it) {
   else if (it.duration) thumb.append(el('span', { class: 'dur', text: fmtDur(it.duration) }));
 
   const title = it.title || it.suggestedName || host;
+  const merged = it.members?.length > 1;
   const note = el('div', { class: 'note' });
   let blocked = '';
   if (it.drm) blocked = t('drmBlocked');
@@ -378,12 +414,14 @@ function itemCard(it) {
   const name = el('input', { class: 'input', value: names.get(it.id) ?? it.suggestedName, title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   let quality = null;
+  let forceMp3 = false; // the MP3 button: this one download as MP3
   // audio only (MP3/M4A) goes through the helper, for any video it can reach
   const canAudio = !blocked && !it.live && !it.audioOnly && it.engines.includes('native') && it.hasAudio !== false;
-  if (it.variants?.length > 1 || canAudio) {
-    const vids = it.variants?.length ? it.variants.map((v, i) => el('option', { value: i, text: v.label })) : [el('option', { value: 0, text: t('bestQuality') })];
+  if (merged || it.variants?.length > 1) {
+    const vids = merged ? it.members.map((m, i) => el('option', { value: i, text: [m.height + 'p', fmtSize(m.size)].filter(Boolean).join(' · ') }))
+      : it.variants?.length ? it.variants.map((v, i) => el('option', { value: i, text: v.label })) : [el('option', { value: 0, text: t('bestQuality') })];
     const aud = canAudio ? [el('option', { value: 'mp3', text: t('audioMp3') }), el('option', { value: 'm4a', text: t('audioM4a') })] : [];
-    quality = el('select', { class: 'select', title: t('quality') }, [...vids, ...aud]);
+    quality = el('select', { class: 'qsel', title: t('quality') }, [...vids, ...aud]);
     if (picked.has(it.id)) quality.value = picked.get(it.id);
     quality.addEventListener('change', () => { picked.set(it.id, quality.value); syncAudio(); });
   }
@@ -398,7 +436,8 @@ function itemCard(it) {
     note.textContent = it.live ? t('liveNote') : eng === 'browser' && it.audio ? t('mergeNote') : eng === 'browser' && it.kind === 'hls' && !state.settings.hlsToMp4 ? t('tsNote') : '';
   };
   engine?.addEventListener('change', hint);
-  const isAudio = () => quality && (quality.value === 'mp3' || quality.value === 'm4a');
+  const isAudio = () => forceMp3 || (quality && (quality.value === 'mp3' || quality.value === 'm4a'));
+  const audioFmt = () => forceMp3 ? 'mp3' : quality.value;
   // audio only always uses the helper, so the engine choice doesn't apply
   function syncAudio() { if (engine) { engine.disabled = isAudio(); if (isAudio()) engine.value = 'native'; } hint(); }
   syncAudio();
@@ -407,16 +446,19 @@ function itemCard(it) {
     try { await navigator.clipboard.writeText(it.url); flash(t('copied')); } catch {}
   });
 
-  const dl = el('button', { class: 'dl', title: t('download'), html: icon('download'), disabled: !!blocked });
+  const dl = el('button', { class: 'btn btn-primary grow', disabled: !!blocked }, [iconEl('download'), t('download')]);
+  const mp3 = canAudio ? el('button', { class: 'qsel mp3', title: t('audioMp3'), onclick: () => { forceMp3 = true; dl.click(); forceMp3 = false; } }, [iconEl('music'), 'MP3']) : null;
   dl.addEventListener('click', async () => {
     dl.disabled = true;
+    // merged card: the chosen quality is its own detected file
+    const member = merged && quality && !isAudio() ? it.members[Number(quality.value)] : merged ? it.members[0] : it;
     try {
       await send({
-        type: 'download', tabId, itemId: it.id,
+        type: 'download', tabId, itemId: member.id,
         baseName: name.value.trim() || it.suggestedName,
         engine: isAudio() ? 'native' : engine ? engine.value : it.engines[0],
-        variant: quality && !isAudio() ? Number(quality.value) : 0,
-        audioFormat: isAudio() ? quality.value : '',
+        variant: quality && !isAudio() && !merged ? Number(quality.value) : 0,
+        audioFormat: isAudio() ? audioFmt() : '',
       });
       note.className = 'note ok';
       note.textContent = t('started');
@@ -430,11 +472,12 @@ function itemCard(it) {
   const card = el('div', { class: 'item' + (openOpts.has(it.id) ? ' open' : '') });
   const info = el('div', { class: 'info', title: it.url, onclick: () => { card.classList.toggle('open'); card.classList.contains('open') ? openOpts.add(it.id) : openOpts.delete(it.id); } }, [
     el('div', { class: 'title', text: title }),
-    el('div', { class: 'meta' }, itemMeta(it, host)),
+    el('div', { class: 'meta' }, itemMeta(merged ? it.members[0] : it)),
   ]);
   card.append(
-    el('div', { class: 'row' }, [thumb, info, dl]),
-    el('div', { class: 'opts' }, [name, quality, engine, copy]),
+    el('div', { class: 'row' }, [thumb, info]),
+    el('div', { class: 'acts' }, [quality, mp3, dl]),
+    el('div', { class: 'opts' }, [name, engine, copy]),
     note,
   );
   return card;
@@ -545,7 +588,7 @@ async function loadState() {
   renderAll();
 }
 async function loadJobs() {
-  const r = await chrome.storage.local.get(['jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);
+  const r = await chrome.storage.local.get(['ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);
   // only the new version shows it (the old popup also sees the key just before the reload)
   if (r.justUpdated && r.justUpdated === chrome.runtime.getManifest().version) {
     justUpdated = r.justUpdated;

@@ -254,6 +254,36 @@
   "helperBody": {
     "message": "Una pequeña app en tu computadora que descarga en alta calidad y une video y audio. Se instala en un minuto."
   },
+  "helperHeroTitle": {
+    "message": "Hudhud funciona, a media potencia"
+  },
+  "helperHeroBody": {
+    "message": "Instala el ayudante una vez y se abren todos los sitios."
+  },
+  "helperNow": {
+    "message": "Ahora"
+  },
+  "helperWith": {
+    "message": "Con el ayudante"
+  },
+  "capDirect": {
+    "message": "Archivos MP4 directos"
+  },
+  "capHls": {
+    "message": "Transmisiones (HLS)"
+  },
+  "capSites": {
+    "message": "YouTube, Facebook, X"
+  },
+  "capMp3": {
+    "message": "MP3 de cualquier video"
+  },
+  "capHd": {
+    "message": "Calidad hasta 4K"
+  },
+  "helperHint": {
+    "message": "Un minuto: abre $1 y vuelve aquí."
+  },
   "helperDownload": {
     "message": "Descargar el asistente para $1"
   },

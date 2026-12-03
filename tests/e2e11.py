@@ -39,9 +39,9 @@ async def main():
       if url.endswith('thumbs.html'):
         pop = await ctx.new_page(); await pop.set_viewport_size({'width':400,'height':600})
         await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(1500)
-        opts = await pop.evaluate("[...document.querySelectorAll('.item select[title]')].map(s=>[...s.options].map(o=>o.value).join(','))")
-        print('  popup quality menus:', opts[:3])
-        fails += not any('mp3' in x for x in opts)
+        opts = await pop.evaluate("document.querySelectorAll('.item .qsel.mp3').length")
+        print('  MP3 buttons on item cards:', opts)
+        fails += not opts
         await pop.screenshot(path=SHOTS+'/popup_audio.png')
     jobs = await o.evaluate("chrome.storage.local.get('jobs').then(r=>r.jobs)")
     print('  job names:', sorted({j['path'].split('/')[-1] for j in jobs})[:4])

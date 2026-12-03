@@ -272,6 +272,36 @@
   "helperBody": {
     "message": "A small app on your computer that downloads in high quality and merges video and audio. Setup takes a minute."
   },
+  "helperHeroTitle": {
+    "message": "Hudhud works, at half power"
+  },
+  "helperHeroBody": {
+    "message": "Install the helper once and every site opens up."
+  },
+  "helperNow": {
+    "message": "Right now"
+  },
+  "helperWith": {
+    "message": "With the helper"
+  },
+  "capDirect": {
+    "message": "Direct MP4 files"
+  },
+  "capHls": {
+    "message": "Streams (HLS)"
+  },
+  "capSites": {
+    "message": "YouTube, Facebook, X"
+  },
+  "capMp3": {
+    "message": "MP3 from any video"
+  },
+  "capHd": {
+    "message": "Quality up to 4K"
+  },
+  "helperHint": {
+    "message": "One minute: open $1 and come back here."
+  },
   "helperDownload": {
     "message": "Download helper for $1"
   },

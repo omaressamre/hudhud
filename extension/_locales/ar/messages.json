@@ -272,6 +272,36 @@
   "helperBody": {
     "message": "برنامج صغير على جهازك بيحمّل بجودة عالية ويدمج الصوت والصورة. التسطيب بياخد دقيقة."
   },
+  "helperHeroTitle": {
+    "message": "هدهد شغال، بس نص قوته"
+  },
+  "helperHeroBody": {
+    "message": "ركّب المساعد مرة واحدة، وكل المواقع تفتح معاك."
+  },
+  "helperNow": {
+    "message": "دلوقتي"
+  },
+  "helperWith": {
+    "message": "مع المساعد"
+  },
+  "capDirect": {
+    "message": "ملفات MP4 المباشرة"
+  },
+  "capHls": {
+    "message": "البث (HLS)"
+  },
+  "capSites": {
+    "message": "يوتيوب وفيسبوك وX"
+  },
+  "capMp3": {
+    "message": "MP3 لأي فيديو"
+  },
+  "capHd": {
+    "message": "جودة لحد 4K"
+  },
+  "helperHint": {
+    "message": "دقيقة واحدة: افتح $1 وارجع هنا."
+  },
   "helperDownload": {
     "message": "حمّل المساعد لـ$1"
   },
