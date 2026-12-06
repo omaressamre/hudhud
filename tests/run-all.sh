@@ -42,7 +42,7 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 sleep 1
 python3 tests/isoseg.py
-for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11 e2e12; do
+for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11 e2e12 e2e13; do
   echo "── $t"; timeout 300 python3 "tests/$t.py"
 done
 pass "e2e"

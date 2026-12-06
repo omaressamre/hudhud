@@ -4,6 +4,24 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.12.0 — 2026-12-06
+
+### English
+- Right-click inside the popup for a menu that fits what you clicked:
+  - a finished download: open the file, show it in the folder, copy the source link, download it again, remove it from the list;
+  - a failed one: try again, try with the helper, copy the error details;
+  - a running one: pause/resume, cancel;
+  - a video: download, as MP3 or M4A, rename first, copy its link, open it in a new tab;
+  - anywhere else: select downloads to remove, clear finished, failed or all downloads, open the downloads folder, check for updates, settings, report a problem.
+
+### العربية
+- كليك يمين جوه البوب أب بيفتح قايمة على حسب اللي دوست عليه:
+  - تحميل خلص: افتح الملف، افتح الفولدر، انسخ لينك الفيديو الأصلي، حمّله تاني، شيله من القايمة.
+  - تحميل فاشل: جرّب تاني، جرّب بالمساعد، انسخ تفاصيل الخطأ.
+  - تحميل شغال: وقفة مؤقتة وكمّل، إلغاء.
+  - فيديو: حمّل، أو MP3 أو M4A، غيّر الاسم الأول، انسخ اللينك، افتحه في تاب جديد.
+  - أي حتة تانية: اختار تحميلات وامسحها، امسح اللي خلصت أو الفاشلة أو الكل، افتح فولدر التحميلات، تحقق من التحديثات، الإعدادات، بلّغ عن مشكلة.
+
 ## 0.11.3 — 2026-12-06
 
 ### English

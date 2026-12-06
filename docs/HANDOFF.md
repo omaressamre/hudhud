@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-12-06, v0.11.3**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-06, v0.12.0**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -185,6 +185,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.11.3**
 - `startDownload`: browser engine → helper up front when `refusesBrowser(pageUrl, item.url)`: built-in list `REFUSING` (tiktok.com, tiktokcdn*) plus `refusedSites` in storage, which `handOffToHelper` adds the media host to. Avoids Chrome's Save-as dialog for the 403 HTML page.
+
+**Done in 0.12.0**
+- Popup right-click menu (`#ctx`, `openCtx`): `jobMenu(j)` by state, `videoMenu(cardActs.get(id))` for `[data-card]` (page card = 'page'), `generalMenu()` elsewhere; inputs keep the browser menu. Keyboard: arrows/Esc. Select mode (`selecting`, `#selbar`). Background `redownload` starts a job's `req` again and keeps the old job. No "delete file from disk" on purpose. Test: tests/e2e13.py.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

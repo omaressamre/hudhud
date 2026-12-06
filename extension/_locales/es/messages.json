@@ -125,6 +125,66 @@
   "undo": {
     "message": "Deshacer"
   },
+  "removeFromList": {
+    "message": "Quitar de la lista"
+  },
+  "openFile": {
+    "message": "Abrir archivo"
+  },
+  "copySourceLink": {
+    "message": "Copiar enlace de origen"
+  },
+  "downloadAgain": {
+    "message": "Descargar de nuevo"
+  },
+  "tryWithHelper": {
+    "message": "Probar con el ayudante"
+  },
+  "copyErrorDetails": {
+    "message": "Copiar detalles del error"
+  },
+  "pauseResume": {
+    "message": "Pausar / Reanudar"
+  },
+  "cancelDownload": {
+    "message": "Cancelar descarga"
+  },
+  "downloadAsMp3": {
+    "message": "Descargar como MP3"
+  },
+  "downloadAsM4a": {
+    "message": "Descargar como M4A"
+  },
+  "renameFirst": {
+    "message": "Cambiar el nombre antes de descargar"
+  },
+  "copyVideoLink": {
+    "message": "Copiar enlace del video"
+  },
+  "openInNewTab": {
+    "message": "Abrir el video en una pestaña nueva"
+  },
+  "selectDownloads": {
+    "message": "Seleccionar descargas para quitar…"
+  },
+  "clearFinished": {
+    "message": "Borrar descargas terminadas"
+  },
+  "clearFailed": {
+    "message": "Borrar descargas fallidas"
+  },
+  "clearAll": {
+    "message": "Borrar todas las descargas"
+  },
+  "checking": {
+    "message": "Buscando…"
+  },
+  "selectedN": {
+    "message": "$1 seleccionadas"
+  },
+  "removeSelected": {
+    "message": "Quitar seleccionadas"
+  },
   "downloads": {
     "message": "Descargas"
   },
@@ -703,9 +763,6 @@
   },
   "checkUpdates": {
     "message": "Buscar actualizaciones"
-  },
-  "checking": {
-    "message": "Buscando…"
   },
   "upToDate": {
     "message": "Tienes la última versión"

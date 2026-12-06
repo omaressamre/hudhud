@@ -125,6 +125,66 @@
   "undo": {
     "message": "Geri al"
   },
+  "removeFromList": {
+    "message": "Listeden kaldır"
+  },
+  "openFile": {
+    "message": "Dosyayı aç"
+  },
+  "copySourceLink": {
+    "message": "Kaynak bağlantısını kopyala"
+  },
+  "downloadAgain": {
+    "message": "Yeniden indir"
+  },
+  "tryWithHelper": {
+    "message": "Yardımcıyla dene"
+  },
+  "copyErrorDetails": {
+    "message": "Hata ayrıntılarını kopyala"
+  },
+  "pauseResume": {
+    "message": "Duraklat / Devam et"
+  },
+  "cancelDownload": {
+    "message": "İndirmeyi iptal et"
+  },
+  "downloadAsMp3": {
+    "message": "MP3 olarak indir"
+  },
+  "downloadAsM4a": {
+    "message": "M4A olarak indir"
+  },
+  "renameFirst": {
+    "message": "İndirmeden önce yeniden adlandır"
+  },
+  "copyVideoLink": {
+    "message": "Video bağlantısını kopyala"
+  },
+  "openInNewTab": {
+    "message": "Videoyu yeni sekmede aç"
+  },
+  "selectDownloads": {
+    "message": "Kaldırılacak indirmeleri seç…"
+  },
+  "clearFinished": {
+    "message": "Tamamlananları temizle"
+  },
+  "clearFailed": {
+    "message": "Başarısızları temizle"
+  },
+  "clearAll": {
+    "message": "Tüm indirmeleri temizle"
+  },
+  "checking": {
+    "message": "Denetleniyor…"
+  },
+  "selectedN": {
+    "message": "$1 seçildi"
+  },
+  "removeSelected": {
+    "message": "Seçilenleri kaldır"
+  },
   "downloads": {
     "message": "İndirmeler"
   },
@@ -703,9 +763,6 @@
   },
   "checkUpdates": {
     "message": "Güncellemeleri denetle"
-  },
-  "checking": {
-    "message": "Denetleniyor…"
   },
   "upToDate": {
     "message": "En son sürümü kullanıyorsunuz"

@@ -143,6 +143,66 @@
   "undo": {
     "message": "تراجع"
   },
+  "removeFromList": {
+    "message": "شيله من القايمة"
+  },
+  "openFile": {
+    "message": "افتح الملف"
+  },
+  "copySourceLink": {
+    "message": "انسخ لينك الفيديو الأصلي"
+  },
+  "downloadAgain": {
+    "message": "حمّله تاني"
+  },
+  "tryWithHelper": {
+    "message": "جرّب بالمساعد"
+  },
+  "copyErrorDetails": {
+    "message": "انسخ تفاصيل الخطأ"
+  },
+  "pauseResume": {
+    "message": "وقفة مؤقتة / كمّل"
+  },
+  "cancelDownload": {
+    "message": "إلغاء التحميل"
+  },
+  "downloadAsMp3": {
+    "message": "حمّل MP3"
+  },
+  "downloadAsM4a": {
+    "message": "حمّل M4A"
+  },
+  "renameFirst": {
+    "message": "غيّر الاسم قبل التحميل"
+  },
+  "copyVideoLink": {
+    "message": "انسخ لينك الفيديو"
+  },
+  "openInNewTab": {
+    "message": "افتح الفيديو في تاب جديد"
+  },
+  "selectDownloads": {
+    "message": "اختار تحميلات وامسحها…"
+  },
+  "clearFinished": {
+    "message": "امسح اللي خلصت"
+  },
+  "clearFailed": {
+    "message": "امسح الفاشلة"
+  },
+  "clearAll": {
+    "message": "امسح كل التحميلات"
+  },
+  "checking": {
+    "message": "بيدوّر…"
+  },
+  "selectedN": {
+    "message": "اخترت $1"
+  },
+  "removeSelected": {
+    "message": "امسح المحدد"
+  },
   "downloads": {
     "message": "التحميلات"
   },
@@ -721,9 +781,6 @@
   },
   "checkUpdates": {
     "message": "تحقق من التحديثات"
-  },
-  "checking": {
-    "message": "بيدوّر…"
   },
   "upToDate": {
     "message": "عندك آخر إصدار"

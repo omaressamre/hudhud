@@ -320,7 +320,13 @@ function renderPage() {
     it.thumb ? el('img', { src: it.thumb, alt: '', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null,
     it.duration ? el('span', { class: 'dur', text: fmtDur(it.duration) }) : null,
   ]);
-  const card = el('div', { class: 'page' + (openOpts.has(it.id) ? ' open' : '') }, [
+  cardActs.set('page', {
+    item: it, link: it.url,
+    download: () => dlBtn.click(),
+    audio: hasNative() && it.hasAudio !== false && !it.live ? (fmt) => { const prev = picked.get(it.id); picked.set(it.id, fmt); dlBtn.click(); picked.set(it.id, prev); } : null,
+    rename: () => { openOpts.add(it.id); keys.page = ''; renderPage(); setTimeout(() => $('#pageCard input.name')?.focus(), 0); },
+  });
+  const card = el('div', { class: 'page' + (openOpts.has(it.id) ? ' open' : ''), 'data-card': 'page' }, [
     cover,
     el('div', { class: 'title', text: it.title || it.suggestedName || it.url }),
     el('div', { class: 'sub', text: [it.channel, it.site, it.short ? t('shorts') : ''].filter(Boolean).join(' · ') }),
@@ -414,7 +420,7 @@ function itemCard(it) {
   const name = el('input', { class: 'input', value: names.get(it.id) ?? it.suggestedName, title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   let quality = null;
-  let forceMp3 = false; // the MP3 button: this one download as MP3
+  let forceFmt = ''; // the MP3 button / right-click menu: this one download as audio
   // audio only (MP3/M4A) goes through the helper, for any video it can reach
   const canAudio = !blocked && !it.live && !it.audioOnly && it.engines.includes('native') && it.hasAudio !== false;
   if (merged || it.variants?.length > 1) {
@@ -436,8 +442,8 @@ function itemCard(it) {
     note.textContent = it.live ? t('liveNote') : eng === 'browser' && it.audio ? t('mergeNote') : eng === 'browser' && it.kind === 'hls' && !state.settings.hlsToMp4 ? t('tsNote') : '';
   };
   engine?.addEventListener('change', hint);
-  const isAudio = () => forceMp3 || (quality && (quality.value === 'mp3' || quality.value === 'm4a'));
-  const audioFmt = () => forceMp3 ? 'mp3' : quality.value;
+  const isAudio = () => !!forceFmt || (quality && (quality.value === 'mp3' || quality.value === 'm4a'));
+  const audioFmt = () => forceFmt || quality.value;
   // audio only always uses the helper, so the engine choice doesn't apply
   function syncAudio() { if (engine) { engine.disabled = isAudio(); if (isAudio()) engine.value = 'native'; } hint(); }
   syncAudio();
@@ -447,7 +453,7 @@ function itemCard(it) {
   });
 
   const dl = el('button', { class: 'btn btn-primary grow', disabled: !!blocked }, [iconEl('download'), t('download')]);
-  const mp3 = canAudio ? el('button', { class: 'qsel mp3', title: t('audioMp3'), onclick: () => { forceMp3 = true; dl.click(); forceMp3 = false; } }, [iconEl('music'), 'MP3']) : null;
+  const mp3 = canAudio ? el('button', { class: 'qsel mp3', title: t('audioMp3'), onclick: () => { forceFmt = 'mp3'; dl.click(); forceFmt = ''; } }, [iconEl('music'), 'MP3']) : null;
   dl.addEventListener('click', async () => {
     dl.disabled = true;
     // merged card: the chosen quality is its own detected file
@@ -469,7 +475,13 @@ function itemCard(it) {
     }
     setTimeout(() => { dl.disabled = !!blocked; }, 1200);
   });
-  const card = el('div', { class: 'item' + (openOpts.has(it.id) ? ' open' : '') });
+  const card = el('div', { class: 'item' + (openOpts.has(it.id) ? ' open' : ''), 'data-card': it.id });
+  cardActs.set(it.id, {
+    item: it, link: it.url,
+    download: blocked ? null : () => dl.click(),
+    audio: canAudio ? (fmt) => { forceFmt = fmt; dl.click(); forceFmt = ''; } : null,
+    rename: () => { card.classList.add('open'); openOpts.add(it.id); name.focus(); name.select(); },
+  });
   const info = el('div', { class: 'info', title: it.url, onclick: () => { card.classList.toggle('open'); card.classList.contains('open') ? openOpts.add(it.id) : openOpts.delete(it.id); } }, [
     el('div', { class: 'title', text: title }),
     el('div', { class: 'meta' }, itemMeta(merged ? it.members[0] : it)),
@@ -482,6 +494,123 @@ function itemCard(it) {
   );
   return card;
 }
+
+// ───────── right-click menu ─────────
+// what you right-click decides the options: a download, a video, or anywhere else
+const cardActs = new Map();
+const mi = (ic, label, run, extra = {}) => ({ ic, label, run, ...extra });
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); flash(t('copied')); } catch (e) { flash(e.message, true); }
+}
+function jobMenu(j) {
+  const src = j.pageUrl || j.url;
+  const remove = mi('trash', t('removeFromList'), () => removeJobs([j], $(`.job[data-id="${j.jobId}"]`)), { danger: true });
+  if (j.state === 'complete') return [
+    canPlay(j) ? mi('play', t('openFile'), () => playJob(j)) : null,
+    mi('folder', t('showInFolder'), () => send({ type: 'revealJob', jobId: j.jobId }).catch((e) => flash(e.message, true))),
+    '-',
+    src ? mi('copy', t('copySourceLink'), () => copyText(src)) : null,
+    j.req ? mi('download', t('downloadAgain'), () => send({ type: 'redownload', jobId: j.jobId }).then(() => { flash(t('started')); loadJobs(); }).catch((e) => flash(e.message, true))) : null,
+    '-', remove,
+  ];
+  if (j.state === 'interrupted') return [
+    j.req && j.error !== 'CANCELED' ? mi('retry', t('retry'), () => retry(j.jobId)) : null,
+    j.req && j.engine === 'browser' && hasNative() ? mi('plug', t('tryWithHelper'), () => retry(j.jobId, 'native')) : null,
+    j.error && j.error !== 'CANCELED' ? mi('copy', t('copyErrorDetails'), () => copyText(`${j.error}${src ? '\n' + src : ''}`)) : null,
+    '-', remove,
+  ];
+  const browserDl = j.engine === 'browser' && j.downloadId != null && j.mode !== 'hls';
+  return [
+    browserDl ? mi('pause', t('pauseResume'), async () => {
+      const [d] = await chrome.downloads.search({ id: j.downloadId });
+      d?.paused ? chrome.downloads.resume(j.downloadId) : chrome.downloads.pause(j.downloadId);
+      setTimeout(loadJobs, 300);
+    }) : null,
+    mi('x', t('cancelDownload'), () => send({ type: 'cancelJob', jobId: j.jobId }).catch((e) => flash(e.message, true)), { danger: true }),
+  ];
+}
+function videoMenu(a) {
+  return [
+    a.download ? mi('download', t('download'), a.download) : null,
+    a.audio ? mi('music', t('downloadAsMp3'), () => a.audio('mp3')) : null,
+    a.audio ? mi('music', t('downloadAsM4a'), () => a.audio('m4a')) : null,
+    mi('pencil', t('renameFirst'), a.rename),
+    '-',
+    a.link ? mi('copy', t('copyVideoLink'), () => copyText(a.link)) : null,
+    a.link && /^https?:/.test(a.link) ? mi('external', t('openInNewTab'), () => chrome.tabs.create({ url: a.link })) : null,
+  ];
+}
+function generalMenu() {
+  const done = jobs.filter((j) => j.state === 'complete'), failed = jobs.filter(isFailed), ended = jobs.filter((j) => j.state !== 'in_progress');
+  return [
+    ended.length ? mi('select', t('selectDownloads'), startSelect) : null,
+    done.length ? mi('check', t('clearFinished'), () => removeJobs(done, ...cardsOf(done))) : null,
+    failed.length ? mi('alert', t('clearFailed'), () => removeJobs(failed, ...cardsOf(failed))) : null,
+    ended.length ? mi('trash', t('clearAll'), () => removeJobs(ended, ...cardsOf(ended)), { danger: true }) : null,
+    '-',
+    mi('folder', t('openDownloads'), () => send({ type: 'openFolder' }).catch((e) => flash(e.message, true))),
+    mi('refresh', t('checkUpdates'), checkUpdatesNow),
+    mi('sliders', t('settings'), () => chrome.runtime.openOptionsPage()),
+    mi('flag', t('reportProblem'), reportProblem),
+  ];
+}
+const cardsOf = (list) => list.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean);
+async function checkUpdatesNow() {
+  flash(t('checking'));
+  try {
+    const v = await send({ type: 'checkUpdate' });
+    flash(v ? t('updateFound', v) : v === '' ? t('upToDate') : t('updateCheckFailed'), v == null);
+    loadJobs();
+  } catch (e) { flash(t('updateCheckFailed'), true); }
+}
+function openCtx(x, y, entries) {
+  // tidy: no separators at the ends or twice in a row
+  const list = entries.filter(Boolean).filter((e, i, a) => e !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
+  if (!list.length) return;
+  const m = $('#ctx');
+  m.replaceChildren(...list.map((e) => e === '-' ? el('hr') : el('button', { role: 'menuitem', class: e.danger ? 'danger' : '', onclick: () => { closeCtx(); e.run(); } }, [iconEl(e.ic), el('span', { text: e.label })])));
+  m.hidden = false;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(innerWidth - w - 6, document.dir === 'rtl' ? x - w : x)) + 'px';
+  m.style.top = Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px';
+  m.querySelector('button')?.focus();
+}
+function closeCtx() { $('#ctx').hidden = true; }
+document.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('input, textarea')) return; // keep copy/paste in the name field
+  e.preventDefault();
+  closeMenu();
+  const jobEl = e.target.closest('.job'), cardEl = e.target.closest('[data-card]');
+  const j = jobEl && jobs.find((x) => x.jobId === jobEl.dataset.id);
+  const a = cardEl && cardActs.get(cardEl.dataset.card);
+  openCtx(e.clientX, e.clientY, j ? jobMenu(j) : a ? videoMenu(a) : generalMenu());
+});
+addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx')) closeCtx(); });
+addEventListener('blur', closeCtx);
+addEventListener('scroll', closeCtx, true);
+$('#ctx').addEventListener('keydown', (e) => {
+  const items = [...$('#ctx').querySelectorAll('button')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { closeCtx(); e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { items[(i + 1) % items.length].focus(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { items[(i - 1 + items.length) % items.length].focus(); e.preventDefault(); }
+});
+
+// select mode: tick downloads, then remove them together
+let selecting = false;
+const selected = new Set();
+function startSelect() { selecting = true; selected.clear(); renderJobs(); updateSelbar(); }
+function endSelect() { selecting = false; selected.clear(); $('#selbar').hidden = true; renderJobs(); }
+function updateSelbar() {
+  const b = $('#selbar');
+  b.hidden = !selecting;
+  b.querySelector('span').textContent = t('selectedN', fmtNum(selected.size));
+  $('#selRemove').textContent = t('removeSelected');
+  $('#selRemove').disabled = !selected.size;
+  $('#selCancel').textContent = t('cancel');
+}
+$('#selCancel').onclick = endSelect;
+$('#selRemove').onclick = () => { const list = jobs.filter((j) => selected.has(j.jobId)); endSelect(); removeJobs(list, ...cardsOf(list)); };
 
 // ───────── empty state ─────────
 function renderEmpty() {
@@ -556,8 +685,14 @@ async function jobView(j) {
     act = el('span', { class: 'acts' }, [trash, j.req && j.error !== 'CANCELED' ? el('button', { class: 'act retry', title: t('retry'), html: icon('retry'), onclick: () => retry(j.jobId) }) : null]);
   }
   const name = (j.file ? basename(j.file) : j.title || basename(j.path));
-  return el('div', { class: `job ${cls}`, 'data-id': j.jobId }, [
-    el('div', { class: 'r1' }, [el('div', { class: 'name', text: name, title: j.file || j.path || '' }), act]),
+  let pick = null;
+  if (selecting && j.state !== 'in_progress') {
+    pick = el('input', { type: 'checkbox', class: 'pick', 'aria-label': name });
+    pick.checked = selected.has(j.jobId);
+    pick.addEventListener('change', () => { pick.checked ? selected.add(j.jobId) : selected.delete(j.jobId); updateSelbar(); });
+  }
+  return el('div', { class: `job ${cls}${pick ? ' picking' : ''}${pick?.checked ? ' picked' : ''}`, 'data-id': j.jobId, onclick: pick ? (e) => { if (e.target !== pick && !e.target.closest('button')) { pick.click(); e.currentTarget.classList.toggle('picked', pick.checked); } } : null }, [
+    el('div', { class: 'r1' }, [pick, el('div', { class: 'name', text: name, title: j.file || j.path || '' }), pick ? null : act]),
     el('div', { class: 'track ' + track }, [el('i', { style: `width:${track === 'queued' ? 0 : pct}%` })]),
     el('div', { class: 'r2' }, [el('span', { class: 'st' }, [status, pctText ? el('span', { class: 'pct', text: pctText }) : null]), el('span', { class: 'det', text: detail, title: detail })]),
   ]);
@@ -565,7 +700,7 @@ async function jobView(j) {
 const isFailed = (j) => j.state === 'interrupted';
 const removing = new Set(); // ids fading out right now, so the 1 s refresh doesn't bring them back
 async function renderJobs() {
-  const list = jobs.filter((j) => !removing.has(j.jobId)).slice(0, 8);
+  const list = jobs.filter((j) => !removing.has(j.jobId)).slice(0, selecting ? 50 : 8);
   $('#jobsWrap').hidden = !list.length && $('#undo').hidden;
   const failed = jobs.filter((j) => isFailed(j) && !removing.has(j.jobId));
   const b = $('#btnClearFailed');

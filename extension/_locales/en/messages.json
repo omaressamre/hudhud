@@ -143,6 +143,66 @@
   "undo": {
     "message": "Undo"
   },
+  "removeFromList": {
+    "message": "Remove from list"
+  },
+  "openFile": {
+    "message": "Open file"
+  },
+  "copySourceLink": {
+    "message": "Copy source link"
+  },
+  "downloadAgain": {
+    "message": "Download again"
+  },
+  "tryWithHelper": {
+    "message": "Try with the helper"
+  },
+  "copyErrorDetails": {
+    "message": "Copy error details"
+  },
+  "pauseResume": {
+    "message": "Pause / Resume"
+  },
+  "cancelDownload": {
+    "message": "Cancel download"
+  },
+  "downloadAsMp3": {
+    "message": "Download as MP3"
+  },
+  "downloadAsM4a": {
+    "message": "Download as M4A"
+  },
+  "renameFirst": {
+    "message": "Rename before downloading"
+  },
+  "copyVideoLink": {
+    "message": "Copy video link"
+  },
+  "openInNewTab": {
+    "message": "Open video in a new tab"
+  },
+  "selectDownloads": {
+    "message": "Select downloads to remove…"
+  },
+  "clearFinished": {
+    "message": "Clear finished downloads"
+  },
+  "clearFailed": {
+    "message": "Clear failed downloads"
+  },
+  "clearAll": {
+    "message": "Clear all downloads"
+  },
+  "checking": {
+    "message": "Checking…"
+  },
+  "selectedN": {
+    "message": "$1 selected"
+  },
+  "removeSelected": {
+    "message": "Remove selected"
+  },
   "downloads": {
     "message": "Downloads"
   },
@@ -721,9 +781,6 @@
   },
   "checkUpdates": {
     "message": "Check for updates"
-  },
-  "checking": {
-    "message": "Checking…"
   },
   "upToDate": {
     "message": "You have the latest version"
