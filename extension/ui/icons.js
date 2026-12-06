@@ -13,6 +13,7 @@ const P = {
   info: '<circle cx="12" cy="12" r="8" stroke-width="2"/><path d="M12 11v5" stroke-width="2.4"/><circle cx="12" cy="8" r="1.3" fill="currentColor" stroke="none"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke-width="2"/>',
   more: '<circle cx="6" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" stroke-width="2"/>',
   music: '<path d="M9 18V5l11-2v13" stroke-width="2.2"/><circle cx="6" cy="18" r="3" stroke-width="2.2"/><circle cx="17" cy="16" r="3" stroke-width="2.2"/>',
   plus: '<path d="M12 5v14M5 12h14" stroke-width="2.6"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',

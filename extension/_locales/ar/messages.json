@@ -131,6 +131,18 @@
   "onThisPage": {
     "message": "لقى في الصفحة"
   },
+  "removeFailed": {
+    "message": "امسح الفاشلة ($1)"
+  },
+  "removedOne": {
+    "message": "اتمسح تحميل واحد"
+  },
+  "removedN": {
+    "message": "اتمسح $1 تحميل"
+  },
+  "undo": {
+    "message": "تراجع"
+  },
   "downloads": {
     "message": "التحميلات"
   },

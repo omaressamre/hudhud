@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-const Version = "0.11.1"
+const Version = "0.11.2"
 
 type Req struct {
 	ID        string `json:"id"`

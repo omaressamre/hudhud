@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-12-06, v0.11.1**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-06, v0.11.2**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -179,6 +179,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - TikTok watermark: yt-dlp already ranks the watermarked "download" formats last (`preference -2`), so helper downloads are the clean stream; the stream the web player loads (detected items) is clean too.
 
 - Release vs Mozilla review: if AMO holds a version for review (`Approval: timeout`), release.yml publishes without the Firefox add-on. When it's approved, run **Actions → Firefox add-on** (firefox.yml + scripts/amo-fetch.mjs): it downloads the signed .xpi, adds it, updates.json and SHA256SUMS to the release and redeploys the site. Pages takes the add-on from the newest release that has one. Re-running a release checks AMO first (scripts/amo-fetch.mjs exit 0/3/4).
+
+**Done in 0.11.2**
+- Failed/canceled job cards: `.act.trash` (visible on hover / focus-within) + retry. `#btnClearFailed` in the Downloads header when 2+ failed. `removeJobs()` fades cards (`removing` set keeps them out of the 1 s refresh), sends `removeJobs`, shows `#undo` for 5 s → `restoreJobs`. Test in tests/e2e12.py.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

@@ -113,6 +113,18 @@
   "onThisPage": {
     "message": "Bu sayfada"
   },
+  "removeFailed": {
+    "message": "Başarısızları temizle ($1)"
+  },
+  "removedOne": {
+    "message": "Bir indirme kaldırıldı"
+  },
+  "removedN": {
+    "message": "$1 indirme kaldırıldı"
+  },
+  "undo": {
+    "message": "Geri al"
+  },
   "downloads": {
     "message": "İndirmeler"
   },

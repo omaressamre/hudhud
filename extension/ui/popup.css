@@ -153,3 +153,17 @@ select.qsel { appearance: auto; color: var(--hh-text-primary); font-family: inhe
 .page .acts .qsel:first-child { flex: 1; justify-content: space-between; white-space: nowrap; }
 .btn.grow.big { height: 42px; font-size: 14px; border-radius: 12px; }
 .strip .txt { display: flex; flex-direction: column; }
+
+/* removing downloads */
+.jobs-head { display: flex; align-items: center; justify-content: space-between; }
+.link-btn { border: 0; background: none; color: var(--hh-accent-primary); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+.link-btn:hover { background: var(--hh-bg-card); }
+.job .act.trash { opacity: 0; transition: opacity .15s; }
+.job:hover .act.trash, .job:focus-within .act.trash { opacity: 1; }
+.job .act.trash:hover { color: var(--hh-text-danger); }
+.job { transition: opacity .2s, transform .2s; }
+.job.leaving { opacity: 0; transform: translateX(-24px); }
+[dir="rtl"] .job.leaving { transform: translateX(24px); }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--hh-text-primary); color: var(--hh-bg-surface); font-size: 12.5px; }
+.undo .link-btn { color: var(--hh-accent-secondary, #F5A25D); }
+.undo .link-btn:hover { background: rgba(255,255,255,.1); }

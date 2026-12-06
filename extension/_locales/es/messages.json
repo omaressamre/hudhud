@@ -113,6 +113,18 @@
   "onThisPage": {
     "message": "En esta página"
   },
+  "removeFailed": {
+    "message": "Borrar fallidas ($1)"
+  },
+  "removedOne": {
+    "message": "Se quitó una descarga"
+  },
+  "removedN": {
+    "message": "Se quitaron $1 descargas"
+  },
+  "undo": {
+    "message": "Deshacer"
+  },
   "downloads": {
     "message": "Descargas"
   },

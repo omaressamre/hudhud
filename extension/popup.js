@@ -550,20 +550,52 @@ async function jobView(j) {
     const folder = el('button', { class: 'act folder', title: t('showInFolder'), html: icon('folder'), onclick: () => send({ type: 'revealJob', jobId: j.jobId }).catch((e) => flash(e.message, true)) });
     act = canPlay(j) ? el('span', { class: 'acts' }, [el('button', { class: 'act play', title: t('play'), html: icon('play'), onclick: () => playJob(j) }), folder]) : folder;
   }
-  else if (j.req && j.error !== 'CANCELED') act = el('button', { class: 'act retry', title: t('retry'), html: icon('retry'), onclick: () => retry(j.jobId) });
-  else act = el('button', { class: 'act', title: t('remove'), html: icon('x'), onclick: () => send({ type: 'removeJob', jobId: j.jobId }).then(loadJobs).catch(() => {}) });
+  else {
+    // failed or canceled: the trash shows on hover (and keyboard focus), retry stays
+    const trash = el('button', { class: 'act trash', title: t('remove'), html: icon('trash'), onclick: (e) => removeJobs([j], e.currentTarget.closest('.job')) });
+    act = el('span', { class: 'acts' }, [trash, j.req && j.error !== 'CANCELED' ? el('button', { class: 'act retry', title: t('retry'), html: icon('retry'), onclick: () => retry(j.jobId) }) : null]);
+  }
   const name = (j.file ? basename(j.file) : j.title || basename(j.path));
-  return el('div', { class: `job ${cls}` }, [
+  return el('div', { class: `job ${cls}`, 'data-id': j.jobId }, [
     el('div', { class: 'r1' }, [el('div', { class: 'name', text: name, title: j.file || j.path || '' }), act]),
     el('div', { class: 'track ' + track }, [el('i', { style: `width:${track === 'queued' ? 0 : pct}%` })]),
     el('div', { class: 'r2' }, [el('span', { class: 'st' }, [status, pctText ? el('span', { class: 'pct', text: pctText }) : null]), el('span', { class: 'det', text: detail, title: detail })]),
   ]);
 }
+const isFailed = (j) => j.state === 'interrupted';
+const removing = new Set(); // ids fading out right now, so the 1 s refresh doesn't bring them back
 async function renderJobs() {
-  const list = jobs.slice(0, 8);
-  $('#jobsWrap').hidden = !list.length;
+  const list = jobs.filter((j) => !removing.has(j.jobId)).slice(0, 8);
+  $('#jobsWrap').hidden = !list.length && $('#undo').hidden;
+  const failed = jobs.filter((j) => isFailed(j) && !removing.has(j.jobId));
+  const b = $('#btnClearFailed');
+  b.hidden = failed.length < 2; // one failed download has its own trash
+  b.textContent = t('removeFailed', fmtNum(failed.length));
+  b.onclick = () => removeJobs(failed, ...failed.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean));
   const nodes = await Promise.all(list.map(jobView));
   $('#jobs').replaceChildren(...nodes);
+}
+
+/** remove from the list with a short fade, then offer “Undo” for 5 s */
+let undoTimer = null;
+async function removeJobs(list, ...cards) {
+  if (!list.length) return;
+  for (const j of list) removing.add(j.jobId);
+  for (const c of cards) c?.classList.add('leaving');
+  await new Promise((r) => setTimeout(r, 220));
+  await send({ type: 'removeJobs', jobIds: list.map((j) => j.jobId) }).catch(() => {});
+  const u = $('#undo');
+  u.querySelector('span').textContent = list.length === 1 ? t('removedOne') : t('removedN', fmtNum(list.length));
+  u.hidden = false;
+  u.querySelector('button').onclick = async () => {
+    clearTimeout(undoTimer); u.hidden = true;
+    await send({ type: 'restoreJobs', jobs: list }).catch(() => {});
+    for (const j of list) removing.delete(j.jobId);
+    loadJobs();
+  };
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { u.hidden = true; for (const j of list) removing.delete(j.jobId); renderJobs(); }, 5000);
+  await loadJobs();
 }
 
 // ───────── messages ─────────

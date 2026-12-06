@@ -4,6 +4,14 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.11.2 — 2026-12-06
+
+### English
+- Remove failed downloads from the list: a trash icon appears when you point at one, and “Clear failed (n)” removes them all. “Undo” brings them back for 5 seconds.
+
+### العربية
+- مسح التحميلات الفاشلة من القايمة: أيقونة سلة بتظهر لما تقف بالماوس على التحميل، و«امسح الفاشلة (عددهم)» بتمسحهم كلهم مرة واحدة. و«تراجع» بيرجّعهم خلال ٥ ثواني.
+
 ## 0.11.1 — 2026-12-06
 
 ### English

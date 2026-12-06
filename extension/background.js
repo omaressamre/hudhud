@@ -994,6 +994,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'updateYtdlp': reply(nativeRequest('update', {}, 200_000)); return true;
     case 'retryJob': reply(retryJob(msg)); return true;
     case 'removeJob': reply(updateJobs((jobs) => jobs.filter((x) => x.jobId !== msg.jobId))); return true;
+    case 'removeJobs': reply(updateJobs((jobs) => jobs.filter((x) => !msg.jobIds.includes(x.jobId)))); return true;
+    // undo in the popup: put removed jobs back where they were (newest first)
+    case 'restoreJobs': reply(updateJobs((jobs) => [...jobs.filter((x) => !msg.jobs.some((r) => r.jobId === x.jobId)), ...msg.jobs].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)))); return true;
     case 'clearJobs': reply(updateJobs((jobs) => jobs.filter((x) => x.state === 'in_progress'))); return true;
     case 'scheme': setScheme(!!msg.dark); return false;
     case 'uiLang': reply(getSettings().then((s) => s.uiLang || 'auto')); return true;

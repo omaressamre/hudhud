@@ -47,6 +47,24 @@ async def run(p, helper):
             print('  403 in browser → helper:', [(j.get('engine'), j.get('state'), j.get('error')) for j in mine]); fails += not ok
         else:
             print('  needref video not detected'); fails += 1
+        # removing failed downloads: hover trash, "Clear failed (n)", undo
+        now = "Date.now()"
+        await o.evaluate("chrome.storage.local.set({jobs:[" + ",".join(
+            f"{{jobId:'f{i}',engine:'browser',state:'interrupted',error:'SERVER_FORBIDDEN',path:'TikTok {i}.mp4',startedAt:Date.now()-{i}000,endedAt:Date.now()-{i}000,req:{{item:{{url:'x'}}}}}}" for i in range(3)
+        ) + ",{jobId:'ok1',engine:'native',state:'complete',path:'done.mp3',file:'/tmp/done.mp3',startedAt:Date.now()-9000,endedAt:Date.now()-9000}]})")
+        pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': 700})
+        await pop.goto(f'chrome-extension://{ext}/popup.html'); await pop.wait_for_timeout(1500)
+        await pop.hover('.job[data-id="f0"]'); await pop.screenshot(path=f'{SHOTS}/v11_jobs.png')
+        label = await pop.text_content('#btnClearFailed')
+        await pop.click('#btnClearFailed'); await pop.wait_for_timeout(1500)
+        left = await pop.evaluate("[...document.querySelectorAll('.job')].map(e=>e.dataset.id)")
+        await pop.screenshot(path=f'{SHOTS}/v11_jobs_undo.png')
+        await pop.click('#undo button'); await pop.wait_for_timeout(1500)
+        back = await pop.evaluate("[...document.querySelectorAll('.job')].map(e=>e.dataset.id)")
+        await pop.hover('.job[data-id="f1"]'); await pop.click('.job[data-id="f1"] .act.trash'); await pop.wait_for_timeout(1500)
+        one = await pop.evaluate("[...document.querySelectorAll('.job')].map(e=>e.dataset.id)")
+        ok = label.strip() and left == ['ok1'] and len(back) == 4 and 'f1' not in one and len(one) == 3
+        print('  clear failed:', repr(label), left, '· undo:', back, '· one trash:', one); fails += not ok
         pop = await popup('http://127.0.0.1:8765/index.html', 'v11_generic')
         tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://127.0.0.1:8765/index.html'}))[0].id)()")
         await pop.evaluate(f"chrome.runtime.sendMessage({{type:'probePage',tabId:{tab}}})"); await pop.reload(); await pop.wait_for_timeout(2500)

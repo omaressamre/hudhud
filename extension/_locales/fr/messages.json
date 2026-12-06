@@ -113,6 +113,18 @@
   "onThisPage": {
     "message": "Sur cette page"
   },
+  "removeFailed": {
+    "message": "Effacer les échecs ($1)"
+  },
+  "removedOne": {
+    "message": "Un téléchargement retiré"
+  },
+  "removedN": {
+    "message": "$1 téléchargements retirés"
+  },
+  "undo": {
+    "message": "Annuler"
+  },
   "downloads": {
     "message": "Téléchargements"
   },

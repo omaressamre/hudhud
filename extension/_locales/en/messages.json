@@ -131,6 +131,18 @@
   "onThisPage": {
     "message": "On this page"
   },
+  "removeFailed": {
+    "message": "Clear failed ($1)"
+  },
+  "removedOne": {
+    "message": "Removed one download"
+  },
+  "removedN": {
+    "message": "Removed $1 downloads"
+  },
+  "undo": {
+    "message": "Undo"
+  },
   "downloads": {
     "message": "Downloads"
   },
