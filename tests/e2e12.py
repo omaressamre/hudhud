@@ -32,6 +32,21 @@ async def run(p, helper):
         await pop.click('.item .qsel.mp3'); await pop.wait_for_timeout(1500)
         a = last_args(); ok = '-x' in a and 'mp3' in a
         print('  item MP3 button →', 'yt-dlp -x mp3' if ok else a[:6]); fails += not ok
+        # TikTok-style: the browser download gets 403 (no referer) → handed to the helper on its own
+        await popup('http://127.0.0.1:8765/needref.html', 'v11_needref')
+        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://127.0.0.1:8765/needref.html'}))[0].id)()")
+        o = await ctx.new_page(); await o.goto(f'chrome-extension://{ext}/options.html'); await o.wait_for_timeout(300)
+        st = await o.evaluate(f"chrome.runtime.sendMessage({{type:'getState',tabId:{tab}}})")
+        it = [i for i in st['data']['items'] if 'needref' in i['url']]
+        if it:
+            await o.evaluate(f"chrome.runtime.sendMessage({{type:'download',tabId:{tab},itemId:'{it[0]['id']}',baseName:'needref',engine:'browser',variant:0}})")
+            await o.wait_for_timeout(5000)
+            jobs = await o.evaluate("chrome.storage.local.get('jobs').then(r=>r.jobs)")
+            mine = [j for j in jobs if 'needref' in (j.get('path') or j.get('name') or j.get('file') or '') or (j.get('req') or {}).get('baseName') == 'needref']
+            ok = any(j.get('engine') == 'native' for j in mine) and not any(j.get('state') == 'interrupted' for j in mine)
+            print('  403 in browser → helper:', [(j.get('engine'), j.get('state'), j.get('error')) for j in mine]); fails += not ok
+        else:
+            print('  needref video not detected'); fails += 1
         pop = await popup('http://127.0.0.1:8765/index.html', 'v11_generic')
         tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://127.0.0.1:8765/index.html'}))[0].id)()")
         await pop.evaluate(f"chrome.runtime.sendMessage({{type:'probePage',tabId:{tab}}})"); await pop.reload(); await pop.wait_for_timeout(2500)

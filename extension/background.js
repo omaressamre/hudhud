@@ -422,7 +422,20 @@ function updateJobs(fn) {
 function finishJob(j, state, extra = {}) {
   Object.assign(j, extra, { state, endedAt: Date.now() });
   if (state === 'complete') j.percent = 100;
+  if (handOffToHelper(j)) return; // no error notification: the helper takes it from here
   notify(j);
+}
+
+// Sites like TikTok refuse a plain browser download (they want their own headers): when the helper
+// is there, hand the job over once on its own instead of showing an error.
+function handOffToHelper(j) {
+  if (j.state !== 'interrupted' || j.engine !== 'browser' || !j.req?.item || j.req.autoHelper || j.req.item.drm || j.req.item.live) return false;
+  if (!/^SERVER_(FORBIDDEN|UNAUTHORIZED|BAD_CONTENT)$|^NETWORK_INVALID_REQUEST$/.test(j.error || '')) return false;
+  j.req.autoHelper = true;
+  const id = j.jobId;
+  // after this jobs update is saved, or it would write the old list over the new job
+  setTimeout(() => nativeInfo().catch(() => null).then((info) => info ? retryJob({ jobId: id, engine: 'native' }) : notify(j)).catch(() => notify(j)), 300);
+  return true;
 }
 
 // ───────────── الإشعارات ─────────────
@@ -833,10 +846,11 @@ async function diagnostics() {
   if (IS_FIREFOX) firefox = (await browser.runtime.getBrowserInfo().catch(() => ({}))).version || '?';
   const isBrave = !!(navigator.brave && (await navigator.brave.isBrave?.().catch(() => false)));
   const brands = navigator.userAgentData?.brands || [];
-  const last = jobs.filter((j) => j.state === 'interrupted' && j.error && j.error !== 'CANCELED' && j.error !== 'USER_CANCELED')
-    .sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0))[0];
-  let host = '';
-  try { host = new URL(last?.pageUrl || last?.url || '').hostname; } catch {}
+  // the last few failures, newest first: one alone often hides what really went wrong
+  const errs = jobs.filter((j) => j.state === 'interrupted' && j.error && j.error !== 'CANCELED' && j.error !== 'USER_CANCELED')
+    .sort((a, b) => (b.endedAt || 0) - (a.endedAt || 0)).slice(0, 4);
+  const hostOf = (j) => { try { return new URL(j?.pageUrl || j?.url || '').hostname; } catch { return ''; } };
+  const last = errs[0], host = hostOf(last);
   return formatDiagnostics({
     extVersion: chrome.runtime.getManifest().version,
     browser: browserName({ ua: navigator.userAgent, brands, isBrave, firefox }),
@@ -847,6 +861,7 @@ async function diagnostics() {
     firefox: IS_FIREFOX,
     settings: { defaultEngine: settings.defaultEngine, maxConcurrent: settings.maxConcurrent, hlsToMp4: settings.hlsToMp4 },
     lastError: last ? { error: last.error, engine: last.engine, kind: last.kind, host, at: last.endedAt } : null,
+    earlierErrors: errs.slice(1).map((j) => ({ error: j.error, engine: j.engine, kind: j.kind, host: hostOf(j), at: j.endedAt })),
   });
 }
 

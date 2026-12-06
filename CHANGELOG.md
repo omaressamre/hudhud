@@ -4,6 +4,16 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.11.1 — 2026-12-06
+
+### English
+- TikTok (and other sites that refuse plain browser downloads): when the browser gets “Forbidden”, Hudhud hands the download to the helper on its own instead of showing an error.
+- “Copy diagnostics” now lists the last few errors, not just one.
+
+### العربية
+- تيك توك (والمواقع اللي بترفض التحميل العادي من المتصفح): لو المتصفح اترفض، هدهد بيدّي التحميل للمساعد لوحده بدل ما يطلع خطأ.
+- «نسخ التشخيص» بقى بيكتب آخر كام خطأ، مش آخر واحد بس.
+
 ## 0.11.0 — 2026-12-03
 
 ### English

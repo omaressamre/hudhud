@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-12-03, v0.11.0**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-06, v0.11.1**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -172,6 +172,11 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - With a page card, other videos fold under `.others` (state `othersOpen`, per popup).
 - No-helper: `helperBanner()` = mascot + comparison grid (strings helperHero*, helperNow/With, cap*) + OS picker + hint.
 - Test: tests/e2e12.py (screenshots v11_*.png in /tmp/hh-test-shots).
+
+**Done in 0.11.1**
+- `finishJob` → `handOffToHelper(j)`: a browser-engine job that ends in SERVER_FORBIDDEN / UNAUTHORIZED / BAD_CONTENT / NETWORK_INVALID_REQUEST is retried once with the helper (`req.autoHelper`), no error notification; without a helper the normal error shows. Found on TikTok (403 without the page's referer). Test: needref.html fixture in tests/e2e12.py.
+- Diagnostics: `earlierErrors` (up to 3 more).
+- TikTok watermark: yt-dlp already ranks the watermarked "download" formats last (`preference -2`), so helper downloads are the clean stream; the stream the web player loads (detected items) is clean too.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

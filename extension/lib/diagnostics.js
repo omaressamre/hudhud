@@ -40,7 +40,8 @@ const yn = (v) => (v ? 'yes' : 'no');
 
 /**
  * d = { extVersion, browser, os, arch, uiLang, helper (info() or null), managed, firefox,
- *       settings: { defaultEngine, maxConcurrent, hlsToMp4 }, lastError: { error, engine, kind, host, at } | null }
+ *       settings: { defaultEngine, maxConcurrent, hlsToMp4 }, lastError: { error, engine, kind, host, at } | null,
+ *       earlierErrors?: [same shape] }
  */
 export function formatDiagnostics(d) {
   const h = d.helper;
@@ -64,13 +65,13 @@ export function formatDiagnostics(d) {
   lines.push(`One-click updates: ${d.firefox ? 'Firefox (add-on updates from Firefox)' : yn(d.managed)}`);
   const s = d.settings || {};
   lines.push(`Settings: engine=${s.defaultEngine || '?'}, concurrent=${s.maxConcurrent ?? '?'}, hlsToMp4=${yn(s.hlsToMp4)}`);
-  const e = d.lastError;
-  if (e?.error) {
+  const fmt = (label, e) => {
     const when = e.at ? new Date(e.at).toISOString().replace(/\.\d+Z$/, 'Z') : '';
     const meta = [e.engine, e.kind, e.host].filter(Boolean).join(', ');
-    lines.push(`Last error${meta ? ' (' + meta + ')' : ''}${when ? ' ' + when : ''}: ${scrubError(e.error)}`);
-  } else {
-    lines.push('Last error: none');
-  }
+    return `${label}${meta ? ' (' + meta + ')' : ''}${when ? ' ' + when : ''}: ${scrubError(e.error)}`;
+  };
+  const e = d.lastError;
+  lines.push(e?.error ? fmt('Last error', e) : 'Last error: none');
+  for (const x of d.earlierErrors || []) if (x?.error) lines.push(fmt('Earlier error', x));
   return lines.join('\n');
 }

@@ -105,9 +105,11 @@ const diag = formatDiagnostics({
   helper: { version: '0.9.6', ytdlp: '2026.11.01', ffmpeg: true, deno: false, os: 'windows', defaultDir: 'C:\\Users\\Omar\\Downloads', extDir: 'C:\\Users\\Omar\\AppData\\Local\\Hudhud\\extension', installId: 'secret-id' },
   settings: { defaultEngine: 'native', maxConcurrent: 3, hlsToMp4: true },
   lastError: { error: 'HTTP 403 on https://x.com/a/b', engine: 'native', kind: 'page', host: 'x.com', at: 0 },
+  earlierErrors: [{ error: 'ERROR: [TikTok] 7312: Unable to extract C:\\Users\\Aly Ali\\x.mp4', engine: 'native', kind: 'page', host: 'www.tiktok.com', at: 0 }],
 });
 assert.ok(diag.includes('Helper: 0.9.6') && diag.includes('Deno: no') && diag.includes('One-click updates: yes') && diag.includes('<url x.com>'), diag);
-assert.ok(!/Omar|secret-id|AppData/.test(diag), diag);
+assert.ok(!/Omar|secret-id|AppData|Aly Ali|7312/.test(diag), diag);
+assert.ok(diag.includes('Earlier error (native, page, www.tiktok.com)'), diag);
 assert.ok(formatDiagnostics({ extVersion: '1', browser: 'x', os: 'mac', helper: null }).includes('Helper: not connected'));
 assert.equal(scrubError('ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm'), 'ERROR: [youtube] <id>: Sign in to confirm');
 assert.equal(scrubError('ERROR: unable to write C:\\Users\\Aly\\My Videos\\lecture 3.mp4: No space left on device'), 'ERROR: unable to write <path>: No space left on device');
