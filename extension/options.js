@@ -3,6 +3,7 @@ import { installer, platformReady, currentOs } from './lib/platform.js';
 import { initI18n, applyI18n, applyTheme, t, LANGS } from './lib/i18n.js';
 import { CONFIG, releaseAsset, releasesPage, bugReportUrl } from './lib/config.js';
 import { icon, mascot } from './ui/icons.js';
+import { parseRate } from './lib/format.js';
 
 const $ = (s) => document.querySelector(s);
 const EXAMPLE = [{ match: 'example.com', template: '%hostname - %selector', selector: 'h1', directory: 'Example', maxLength: 80, replace: [{ from: '/\\s*\\|\\s*Example$/', to: '' }] }];
@@ -44,7 +45,7 @@ function collect() {
     subdir: v('subdir'),
     nativeDir: v('nativeDir'),
     defaultEngine: v('defaultEngine'),
-    rateLimit: /^\d+(\.\d+)?[KkMm]?$/.test(rate) ? rate : '',
+    rateLimit: parseRate(rate) ?? current.rateLimit ?? '',
     subLangs: v('subLangs').replace(/\s+/g, '') || 'ar,en',
     template: v('template') || '%title',
     uiLang: v('uiLang'),
@@ -66,14 +67,19 @@ async function save() {
     $('#rulesErr').textContent = t('rulesInvalid', e.message);
     return;
   }
-  const next = { ...collect(), rules };
+  // a speed limit that isn't one: say so right there and keep the last good value
+  const rateOk = parseRate($('#rateLimit').value) !== null;
+  $('#rateLimit').setAttribute('aria-invalid', String(!rateOk));
+  $('#rateErr').textContent = rateOk ? '' : t('rateInvalid');
+  const next = { ...collect(), rules }; // a wrong speed keeps the last good one; the rest still saves
+  if (rateOk) $('#rateLimit').value = next.rateLimit; // show it the way it's used: "2 mb" → "2M"
   if (next.nativeDir && !/^(\/|[a-zA-Z]:[\\/]|\\\\)/.test(next.nativeDir)) return toast(t('pathAbsolute'), false);
   const langChanged = next.uiLang !== current.uiLang, themeChanged = next.theme !== current.theme;
   current = next;
   await chrome.storage.local.set({ settings: next });
   if (langChanged) { await initI18n(next.uiLang); applyI18n(); renderStatic(); loadNative(); }
   if (themeChanged) await applyTheme(next.theme);
-  toast(t('saved'));
+  if (rateOk) toast(t('saved'));
 }
 
 async function send(msg) {
@@ -122,6 +128,12 @@ function renderStatic() {
 
 function wire() {
   for (const k of [...BOOL, 'defaultEngine', 'maxConcurrent', 'uiLang', 'theme']) $('#' + k).addEventListener('change', save);
+  // while typing: mark it as soon as it can't be a speed, clear the mark when it can
+  $('#rateLimit').addEventListener('input', () => {
+    const ok = parseRate($('#rateLimit').value) !== null;
+    $('#rateLimit').setAttribute('aria-invalid', String(!ok));
+    if (ok) $('#rateErr').textContent = '';
+  });
   for (const k of ['subdir', 'nativeDir', 'rateLimit', 'subLangs', 'template', 'minSizeMB', 'maxLength', 'rules']) $('#' + k).addEventListener('change', save);
   $('#btnChoose').addEventListener('click', async () => {
     try {

@@ -35,5 +35,11 @@ jobs:
           node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
           gh release download "$TAG" --pattern SHA256SUMS.txt -D dist
           ( cd dist && grep -v -- '-firefox.xpi' SHA256SUMS.txt > s.txt; sha256sum "hudhud-$TAG-firefox.xpi" >> s.txt; mv s.txt SHA256SUMS.txt )
-          gh release upload "$TAG" "dist/hudhud-$TAG-firefox.xpi" dist/updates.json dist/SHA256SUMS.txt --clobber
+          # latest.json lists the release's files: add the add-on to it
+          gh release download "$TAG" --pattern latest.json -D dist 2>/dev/null && node -e '
+            const fs = require("fs"), f = "dist/latest.json", j = JSON.parse(fs.readFileSync(f));
+            for (const name of [process.argv[1], "updates.json"]) if (!j.assets.some((a) => a.name === name))
+              j.assets.push({ name, browser_download_url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${j.tag}/${name}` });
+            fs.writeFileSync(f, JSON.stringify(j, null, 2));' "hudhud-$TAG-firefox.xpi"
+          gh release upload "$TAG" "dist/hudhud-$TAG-firefox.xpi" dist/updates.json dist/SHA256SUMS.txt $( [ -f dist/latest.json ] && echo dist/latest.json ) --clobber
           gh workflow run pages.yml --ref main

@@ -70,6 +70,7 @@ jobs:
         run: |
           shopt -s nullglob
           extra=(dist/*.xpi); [ -f dist/updates.json ] && extra+=(dist/updates.json)
-          gh release create "$TAG" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt \
+          node scripts/latest-json.mjs "$TAG" "$RUNNER_TEMP/notes.md" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt > dist/latest.json
+          gh release create "$TAG" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/latest.json \
             --target "$GITHUB_SHA" --title "Hudhud $TAG" --notes-file "$RUNNER_TEMP/notes.md"
           gh workflow run pages.yml --ref main

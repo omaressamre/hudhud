@@ -59,8 +59,8 @@
           <select class="select" id="maxConcurrent"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select>
         </div>
         <div class="row">
-          <div class="lbl"><b data-i18n="optRate"></b><small data-i18n="optRateHint"></small></div>
-          <input class="input short" id="rateLimit" dir="ltr" data-i18n-placeholder="noLimit">
+          <div class="lbl"><b data-i18n="optRate"></b><small data-i18n="optRateHint"></small><small id="rateErr" class="field-err" role="alert"></small></div>
+          <input class="input short" id="rateLimit" dir="ltr" data-i18n-placeholder="noLimit" aria-describedby="rateErr">
         </div>
         <div class="row">
           <div class="lbl"><b data-i18n="optAutoUpdate"></b><small data-i18n="optAutoUpdateHint"></small></div>

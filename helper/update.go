@@ -30,11 +30,15 @@ import (
 	"time"
 )
 
-const repo = "omaressamre/hudhud"
+const (
+	repo              = "omaressamre/hudhud"
+	defaultReleaseAPI = "https://api.github.com/repos/" + repo + "/releases/latest"
+)
 
 var (
 	// overridable in tests
-	releaseAPI = "https://api.github.com/repos/" + repo + "/releases/latest"
+	releaseAPI = defaultReleaseAPI
+	latestJSON = "https://github.com/" + repo + "/releases/latest/download/latest.json"
 	httpClient = &http.Client{Timeout: 10 * time.Minute}
 	exePath    = func() string { p, _ := os.Executable(); return p }
 )
@@ -110,15 +114,30 @@ func helperEntry() string {
 
 type release struct {
 	Tag    string `json:"tag_name"`
+	TagJ   string `json:"tag"` // latest.json spells it "tag"
 	Assets []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
 	} `json:"assets"`
 }
 
+// latestRelease: the release's own latest.json first (no GitHub API limit of 60 an hour),
+// then the API (releases older than 0.12.1 have no latest.json).
 func latestRelease() (*release, error) {
-	req, _ := http.NewRequest("GET", releaseAPI, nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
+	if releaseAPI == defaultReleaseAPI {
+		if r, err := getRelease(latestJSON, ""); err == nil && r.TagJ != "" {
+			r.Tag = r.TagJ
+			return r, nil
+		}
+	}
+	return getRelease(releaseAPI, "application/vnd.github+json")
+}
+
+func getRelease(url, accept string) (*release, error) {
+	req, _ := http.NewRequest("GET", url, nil)
+	if accept != "" {
+		req.Header.Set("Accept", accept)
+	}
 	req.Header.Set("User-Agent", "hudhud-helper/"+Version)
 	res, err := httpClient.Do(req)
 	if err != nil {

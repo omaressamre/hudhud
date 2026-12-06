@@ -185,6 +185,15 @@
   "removeSelected": {
     "message": "Remover selecionados"
   },
+  "newVersionOut": {
+    "message": "Saiu a versão $1"
+  },
+  "showUpdate": {
+    "message": "Ver"
+  },
+  "upToDateV": {
+    "message": "Você está na versão mais recente ($1) ✓"
+  },
   "downloads": {
     "message": "Downloads"
   },
@@ -667,6 +676,9 @@
   },
   "optRateHint": {
     "message": "Como 2M ou 500K. Deixe vazio para não limitar."
+  },
+  "rateInvalid": {
+    "message": "Isso não é uma velocidade. Digite um número com K ou M, como 2M (2 MB por segundo) ou 500K."
   },
   "noLimit": {
     "message": "Sem limite"

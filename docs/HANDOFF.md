@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-12-06, v0.12.0**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-06, v0.12.1**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -188,6 +188,11 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.12.0**
 - Popup right-click menu (`#ctx`, `openCtx`): `jobMenu(j)` by state, `videoMenu(cardActs.get(id))` for `[data-card]` (page card = 'page'), `generalMenu()` elsewhere; inputs keep the browser menu. Keyboard: arrows/Esc. Select mode (`selecting`, `#selbar`). Background `redownload` starts a job's `req` again and keeps the old job. No "delete file from disk" on purpose. Test: tests/e2e13.py.
+
+**Done in 0.12.1**
+- Popup `toast()` (#toast) replaces the old status-line `flash()` (it was redrawn every second). `checkUpdatesNow()` shows busy → result, clears `dismissedUpdate` when a new version is found.
+- `parseRate()` in lib/format.js (forgiving speed parser, unit-tested); options marks a bad value (`aria-invalid`, #rateErr) and keeps the last good one.
+- Update checks: every release now carries `latest.json` (scripts/latest-json.mjs: tag, body, url, assets). Extension `latestRelease()` (lib/config.js) and helper `latestRelease()` (update.go) read it first and fall back to the GitHub API. firefox.yml adds the .xpi to latest.json when it attaches it.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

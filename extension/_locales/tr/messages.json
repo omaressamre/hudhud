@@ -185,6 +185,15 @@
   "removeSelected": {
     "message": "Seçilenleri kaldır"
   },
+  "newVersionOut": {
+    "message": "$1 sürümü çıktı"
+  },
+  "showUpdate": {
+    "message": "Göster"
+  },
+  "upToDateV": {
+    "message": "En son sürümdesiniz ($1) ✓"
+  },
   "downloads": {
     "message": "İndirmeler"
   },
@@ -667,6 +676,9 @@
   },
   "optRateHint": {
     "message": "2M ya da 500K gibi. Sınır istemiyorsanız boş bırakın."
+  },
+  "rateInvalid": {
+    "message": "Bu bir hız değil. K veya M ile bir sayı yazın, örneğin 2M (saniyede 2 MB) veya 500K."
   },
   "noLimit": {
     "message": "Sınırsız"

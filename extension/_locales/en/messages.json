@@ -203,6 +203,15 @@
   "removeSelected": {
     "message": "Remove selected"
   },
+  "newVersionOut": {
+    "message": "Version $1 is out"
+  },
+  "showUpdate": {
+    "message": "Show"
+  },
+  "upToDateV": {
+    "message": "You’re on the latest version ($1) ✓"
+  },
   "downloads": {
     "message": "Downloads"
   },
@@ -685,6 +694,9 @@
   },
   "optRateHint": {
     "message": "Like 2M or 500K. Leave empty for no limit."
+  },
+  "rateInvalid": {
+    "message": "That isn’t a speed. Type a number with K or M, like 2M (2 MB a second) or 500K."
   },
   "noLimit": {
     "message": "No limit"

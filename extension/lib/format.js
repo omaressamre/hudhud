@@ -26,3 +26,23 @@ export function pickQuality(opts, last) {
   }
   return list[0].value;
 }
+
+/**
+ * Speed limit as typed → yt-dlp's form ("2M", "500K", "1.5M"), '' for no limit, null when it isn't one.
+ * Forgiving: "2 mb", "2MB/s", "500kb", "1,5m", "٢م" all work.
+ */
+export function parseRate(input) {
+  let v = String(input ?? '').trim();
+  if (!v) return '';
+  v = v.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/\s+/g, '').replace(',', '.').replace(/(\/s|ps|\/ث)$/i, '')
+    .replace(/^(\d+(?:\.\d+)?)(ك|كيلو)(بايت)?$/i, '$1K').replace(/^(\d+(?:\.\d+)?)(م|ميجا|ميغا)(بايت)?$/i, '$1M');
+  const m = /^(\d+(?:\.\d+)?)([kmg])?(i?b)?$/i.exec(v);
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!(n > 0)) return null;
+  const unit = (m[2] || '').toUpperCase();
+  // plain numbers are bytes per second to yt-dlp: below 10 KB/s is almost surely a typo
+  if (!unit && n < 10240) return null;
+  return String(n) + unit;
+}

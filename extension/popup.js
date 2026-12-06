@@ -556,12 +556,21 @@ function generalMenu() {
 }
 const cardsOf = (list) => list.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean);
 async function checkUpdatesNow() {
-  flash(t('checking'));
-  try {
-    const v = await send({ type: 'checkUpdate' });
-    flash(v ? t('updateFound', v) : v === '' ? t('upToDate') : t('updateCheckFailed'), v == null);
-    loadJobs();
-  } catch (e) { flash(t('updateCheckFailed'), true); }
+  toast(t('checking'), { kind: 'busy', ms: 0 });
+  let v = null;
+  const minWait = new Promise((r) => setTimeout(r, 700)); // no spinner that blinks away unread
+  try { v = await send({ type: 'checkUpdate' }); } catch {}
+  await minWait;
+  if (v) {
+    // bring the banner back even if this version was dismissed before
+    await chrome.storage.local.remove('dismissedUpdate');
+    await loadJobs();
+    toast(t('newVersionOut', v), { action: { label: t('showUpdate'), run: () => scrollTo({ top: 0, behavior: 'smooth' }) }, ms: 8000 });
+  } else if (v === '') {
+    toast(t('upToDateV', chrome.runtime.getManifest().version), { ms: 5000 });
+  } else {
+    toast(t('updateCheckFailed'), { kind: 'err', action: { label: t('retry'), run: checkUpdatesNow } });
+  }
 }
 function openCtx(x, y, entries) {
   // tidy: no separators at the ends or twice in a row
@@ -734,15 +743,21 @@ async function removeJobs(list, ...cards) {
 }
 
 // ───────── messages ─────────
-let flashTimer = null;
-function flash(msg, err = false) {
-  const s = $('#status');
-  s.hidden = false;
-  s.querySelector('span').textContent = msg;
-  s.classList.toggle('busy', !err);
-  clearTimeout(flashTimer);
-  flashTimer = setTimeout(renderStatus, 2500);
+/** a short message at the bottom that stays readable (the status line is redrawn every second) */
+let toastTimer = null;
+function toast(msg, { kind = 'ok', action = null, ms = kind === 'err' ? 6000 : 3500 } = {}) {
+  const tEl = $('#toast'), b = tEl.querySelector('button');
+  tEl.className = 'toast ' + kind;
+  tEl.querySelector('i').replaceChildren(kind === 'busy' ? el('span', { class: 'spin' }) : iconEl(kind === 'err' ? 'alert' : 'check'));
+  tEl.querySelector('span').textContent = msg;
+  b.hidden = !action;
+  if (action) { b.textContent = action.label; b.onclick = () => { hideToast(); action.run(); }; }
+  tEl.hidden = false;
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(hideToast, ms);
 }
+function hideToast() { $('#toast').hidden = true; }
+function flash(msg, err = false) { toast(msg, { kind: err ? "err" : "ok" }); }
 
 // ───────── data ─────────
 async function loadState() {

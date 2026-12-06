@@ -18,6 +18,18 @@ export const bugReportUrl = (diagnostics = '') =>
   `https://github.com/${CONFIG.repo}/issues/new?template=bug.yml` + (diagnostics ? '&diagnostics=' + encodeURIComponent(diagnostics) : '');
 export const releasesPage = () => `https://github.com/${CONFIG.repo}/releases/latest`;
 export const latestReleaseApi = () => `https://api.github.com/repos/${CONFIG.repo}/releases/latest`;
+/** a small file attached to every release: { tag, body, url }. Not GitHub's API, so no 60-an-hour limit */
+export const latestJsonUrl = () => `https://github.com/${CONFIG.repo}/releases/latest/download/latest.json`;
+/** the newest release: latest.json first, the API as a fallback (older releases have no latest.json) */
+export async function latestRelease() {
+  try {
+    const r = await fetch(latestJsonUrl(), { cache: 'no-store' });
+    if (r.ok) { const j = await r.json(); if (j?.tag) return { tag_name: j.tag, body: j.body || '', html_url: j.url || '', assets: j.assets || [] }; }
+  } catch {}
+  const r = await fetch(latestReleaseApi(), { headers: { Accept: 'application/vnd.github+json' } });
+  if (!r.ok) throw new Error('GitHub ' + r.status);
+  return r.json();
+}
 
 const OS_ZIP = { win: 'windows', mac: 'macos', linux: 'linux' };
 /**
@@ -27,11 +39,9 @@ const OS_ZIP = { win: 'windows', mac: 'macos', linux: 'linux' };
 export async function releaseAsset(os) {
   const want = new RegExp(`^hudhud-v[\\d.]+-${OS_ZIP[os] || 'linux'}\\.zip$`);
   try {
-    const r = await fetch(latestReleaseApi(), { headers: { Accept: 'application/vnd.github+json' } });
-    if (r.ok) {
-      const a = ((await r.json()).assets || []).find((x) => want.test(x.name));
-      if (a) return a.browser_download_url;
-    }
+    const rel = await latestRelease();
+    const a = (rel.assets || []).find((x) => want.test(x.name));
+    if (a) return a.browser_download_url;
   } catch {}
   return releasesPage();
 }

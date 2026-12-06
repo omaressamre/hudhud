@@ -8,7 +8,7 @@ import { removeHeaderRule, addHeaderRule, ensureOffscreen } from './engines/brow
 import { onNativeEvent, nativeInfo, request as nativeRequest, cookiesFor, setNativeConfig, disconnectNative } from './engines/native.js';
 import { installer, IS_FIREFOX } from './lib/platform.js';
 import { initI18n, t, resolveLang } from './lib/i18n.js';
-import { latestReleaseApi } from './lib/config.js';
+import { latestRelease } from './lib/config.js';
 import { formatDiagnostics, browserName } from './lib/diagnostics.js';
 import { friendlyError } from './lib/errors.js';
 import { notesFor } from './lib/changelog.js';
@@ -821,9 +821,7 @@ async function checkHelperUpdate(force = false, maxAge = 12 * 3600_000) {
     const ext = chrome.runtime.getManifest().version;
     if (IS_FIREFOX && !info?.version) return null;
     const current = IS_FIREFOX ? info.version : info?.version && cmpVer(info.version, ext) < 0 ? info.version : ext;
-    const r = await fetch(latestReleaseApi(), { headers: { Accept: 'application/vnd.github+json' } });
-    if (!r.ok) return null;
-    const rel = await r.json();
+    const rel = await latestRelease(); // throws → null below (couldn't check)
     const latest = String(rel.tag_name || '').replace(/^v/, '');
     const newer = latest && cmpVer(latest, current) > 0;
     const managed = newer && (IS_FIREFOX || (await isManagedInstall(info)));

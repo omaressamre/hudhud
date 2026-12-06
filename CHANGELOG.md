@@ -4,6 +4,18 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.12.1 — 2026-12-06
+
+### English
+- “Check for updates” (right-click) now shows its answer at the bottom long enough to read: checking, up to date, or a new version with a “Show” button. Other short messages (Copied, Download started) stay readable too.
+- Settings → Speed limit: a value that isn’t a speed (like “3s”) is flagged with a short explanation instead of being silently ignored; “2 mb” or “500kb” are understood and shown as 2M / 500K.
+- Update checks read a small file attached to each release instead of GitHub’s API, so they no longer fail when many people share one internet connection.
+
+### العربية
+- «تحقق من التحديثات» من الكليك يمين بقى بيكتب النتيجة تحت وتفضل ظاهرة كفاية تقراها: بيدوّر، أو عندك آخر إصدار، أو فيه إصدار جديد وجنبه زرار «اعرضه». ورسايل زي «اتنسخ» و«بدأ التحميل» بقت تفضل ظاهرة برضه.
+- الإعدادات ← حد السرعة: لو كتبت حاجة مش سرعة (زي 3s) بيعلّم عليها ويشرح المطلوب بدل ما يتجاهلها، وبيفهم «2 mb» و«500kb» ويكتبهم 2M و500K.
+- فحص التحديثات بقى بيقرا ملف صغير مع كل إصدار بدل الـ API بتاع GitHub، فمش هيفشل لما ناس كتير يكونوا على نفس النت.
+
 ## 0.12.0 — 2026-12-06
 
 ### English

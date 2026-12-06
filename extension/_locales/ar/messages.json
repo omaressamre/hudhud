@@ -203,6 +203,15 @@
   "removeSelected": {
     "message": "امسح المحدد"
   },
+  "newVersionOut": {
+    "message": "فيه إصدار جديد: $1"
+  },
+  "showUpdate": {
+    "message": "اعرضه"
+  },
+  "upToDateV": {
+    "message": "عندك آخر إصدار ($1) ✓"
+  },
   "downloads": {
     "message": "التحميلات"
   },
@@ -685,6 +694,9 @@
   },
   "optRateHint": {
     "message": "زي 2M أو 500K. سيبه فاضي لو مش عايز حد."
+  },
+  "rateInvalid": {
+    "message": "مش مفهومة. اكتب رقم وجنبه K أو M، زي 2M (٢ ميجا في الثانية) أو 500K."
   },
   "noLimit": {
     "message": "من غير حد"

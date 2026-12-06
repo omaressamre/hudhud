@@ -46,6 +46,14 @@ async def main():
         await pop.mouse.click(box['x'] + 150, box['y'] + 20, button='right'); await pop.wait_for_timeout(300)
         await pop.screenshot(path=f'{SHOTS}/ctx_general.png')
         gen = await labels(); print('  anywhere:', gen); fails += not any('Check for updates' in x for x in gen) or not any('Select' in x for x in gen)
+        # Check for updates: the answer stays on screen (a toast), not a half-second flash
+        await pop.click('#ctx button:has-text("Check for updates")'); await pop.wait_for_timeout(300)
+        busy = await pop.text_content('#toast span')
+        await pop.wait_for_timeout(3000)
+        res = await pop.evaluate("document.querySelector('#toast').hidden ? '(hidden)' : document.querySelector('#toast span').textContent")
+        await pop.screenshot(path=f'{SHOTS}/ctx_update.png')
+        print('  check for updates:', repr(busy), '→', repr(res)); fails += 'Checking' not in busy or res == '(hidden)' or 'Checking' in res
+        await pop.mouse.click(box['x'] + 150, box['y'] + 20, button='right'); await pop.wait_for_timeout(300)
         await pop.click('#ctx button:has-text("Select downloads")'); await pop.wait_for_timeout(500)
         await pop.click('.job[data-id="f1"]'); await pop.click('.job[data-id="f0"]'); await pop.wait_for_timeout(300)
         await pop.screenshot(path=f'{SHOTS}/ctx_select.png')
@@ -53,6 +61,14 @@ async def main():
         await pop.click('#selRemove'); await pop.wait_for_timeout(1500)
         left = await o.evaluate("chrome.storage.local.get('jobs').then(r=>r.jobs.map(j=>j.jobId))")
         print('  select:', bar, '→ left', left); fails += 'f0' in left or 'f1' in left or 'ok1' not in left
+        # Settings → speed limit: wrong values are flagged, sloppy ones are tidied
+        await o.reload(); await o.wait_for_timeout(800)
+        await o.fill('#rateLimit', '3s'); await o.press('#rateLimit', 'Tab'); await o.wait_for_timeout(400)
+        bad = (await o.get_attribute('#rateLimit', 'aria-invalid'), await o.text_content('#rateErr'))
+        await o.locator('#rateLimit').scroll_into_view_if_needed(); await o.screenshot(path=f'{SHOTS}/rate_bad.png')
+        await o.fill('#rateLimit', '2 mb'); await o.press('#rateLimit', 'Tab'); await o.wait_for_timeout(400)
+        good = (await o.input_value('#rateLimit'), await o.evaluate("chrome.storage.local.get('settings').then(r=>r.settings.rateLimit)"))
+        print('  speed limit 3s →', bad[0], '·', '2 mb →', good); fails += bad[0] != 'true' or not bad[1] or good != ('2M', '2M')
         await ctx.close()
     print('FAILS', fails); raise SystemExit(1 if fails else 0)
 asyncio.run(main())

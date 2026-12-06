@@ -39,3 +39,7 @@ textarea.input { width: 100%; resize: vertical; font-size: 12.5px; line-height: 
 .support-card .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .mascot-slot .mascot { width: 110px; height: 110px; }
 @media (max-width: 860px) { .nav { display: none; } .body { padding: 20px; } .top { padding: 14px 20px; } .row { flex-wrap: wrap; } }
+
+.input[aria-invalid="true"] { border-color: var(--hh-text-danger); box-shadow: 0 0 0 3px var(--hh-bg-danger); }
+.field-err { display: block; color: var(--hh-text-danger) !important; font-weight: 500; }
+.field-err:empty { display: none; }
