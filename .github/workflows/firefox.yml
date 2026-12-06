@@ -1,0 +1,39 @@
+name: Firefox add-on
+# When Mozilla held a version for review, the release went out without the Firefox add-on.
+# Run this after it's approved: it downloads the signed add-on and adds it to that release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v0.11.1 (empty = the version in manifest.json)'
+        required: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Download the signed add-on and attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          TAG="${TAG_IN:-v$(node -p 'require("./extension/manifest.json").version')}"
+          mkdir -p dist
+          rc=0; node scripts/amo-fetch.mjs "${TAG#v}" "dist/hudhud-$TAG-firefox.xpi" || rc=$?
+          if [ "$rc" = 3 ]; then echo "::error::Mozilla hasn't approved $TAG yet. Try again later."; exit 1; fi
+          [ "$rc" = 0 ]
+          node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
+          gh release download "$TAG" --pattern SHA256SUMS.txt -D dist
+          ( cd dist && grep -v -- '-firefox.xpi' SHA256SUMS.txt > s.txt; sha256sum "hudhud-$TAG-firefox.xpi" >> s.txt; mv s.txt SHA256SUMS.txt )
+          gh release upload "$TAG" "dist/hudhud-$TAG-firefox.xpi" dist/updates.json dist/SHA256SUMS.txt --clobber
+          gh workflow run pages.yml --ref main

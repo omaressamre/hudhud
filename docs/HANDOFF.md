@@ -178,6 +178,8 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - Diagnostics: `earlierErrors` (up to 3 more).
 - TikTok watermark: yt-dlp already ranks the watermarked "download" formats last (`preference -2`), so helper downloads are the clean stream; the stream the web player loads (detected items) is clean too.
 
+- Release vs Mozilla review: if AMO holds a version for review (`Approval: timeout`), release.yml publishes without the Firefox add-on. When it's approved, run **Actions → Firefox add-on** (firefox.yml + scripts/amo-fetch.mjs): it downloads the signed .xpi, adds it, updates.json and SHA256SUMS to the release and redeploys the site. Pages takes the add-on from the newest release that has one. Re-running a release checks AMO first (scripts/amo-fetch.mjs exit 0/3/4).
+
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).
 - Submit the Firefox add-on to the public AMO listing (needs screenshots, description and review).

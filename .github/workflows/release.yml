@@ -41,16 +41,28 @@ jobs:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           if [ -z "$AMO_JWT_ISSUER" ]; then echo "::warning::No AMO keys: Firefox add-on not signed"; exit 0; fi
-          # AMO sometimes refuses GitHub's runners for a while: try 3 times, a minute apart
-          for try in 1 2 3; do
-            npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
-              --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" && break
+          # AMO sometimes refuses GitHub's runners for a while: try 3 times, a minute apart.
+          # Sometimes Mozilla holds a version for review: then release without it and attach it later
+          # (Actions → "Firefox add-on" → Run workflow).
+          ok=; mkdir -p dist/ff
+          # a re-run: this version may already be on AMO (signed, or still in review)
+          rc=0; node scripts/amo-fetch.mjs "${TAG#v}" "dist/ff/hudhud.xpi" || rc=$?
+          if [ "$rc" = 0 ]; then ok=1; fi
+          if [ "$rc" = 3 ]; then echo "::warning::Mozilla is still reviewing the Firefox add-on $TAG. When it's approved run Actions → Firefox add-on."; fi
+          [ "$rc" = 0 ] || [ "$rc" = 3 ] || for try in 1 2 3; do
+            if npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
+                 --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 600000 2>&1 | tee "$RUNNER_TEMP/sign.log"; then ok=1; break; fi
+            if grep -q "Approval: timeout" "$RUNNER_TEMP/sign.log"; then
+              echo "::warning::Mozilla is reviewing the Firefox add-on $TAG. When it's approved run Actions → Firefox add-on."; break
+            fi
             [ "$try" = 3 ] && { node scripts/amo-check.mjs "$(node -p "require('./dist/firefox/manifest.json').browser_specific_settings.gecko.id")"; exit 1; }
             sleep 60
           done
-          mv dist/ff/*.xpi "dist/hudhud-$TAG-firefox.xpi"
-          node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
-          ( cd dist && sha256sum "hudhud-$TAG-firefox.xpi" >> SHA256SUMS.txt )
+          if [ -n "$ok" ]; then
+            mv dist/ff/*.xpi "dist/hudhud-$TAG-firefox.xpi"
+            node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
+            ( cd dist && sha256sum "hudhud-$TAG-firefox.xpi" >> SHA256SUMS.txt )
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
