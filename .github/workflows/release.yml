@@ -41,6 +41,7 @@ jobs:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           if [ -z "$AMO_JWT_ISSUER" ]; then echo "::warning::No AMO keys: Firefox add-on not signed"; exit 0; fi
+          set -o pipefail # so `web-ext sign | tee` fails when web-ext does
           # AMO sometimes refuses GitHub's runners for a while: try 3 times, a minute apart.
           # Sometimes Mozilla holds a version for review: then release without it and attach it later
           # (Actions → "Firefox add-on" → Run workflow).
