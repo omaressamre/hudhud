@@ -4,6 +4,14 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.11.3 — 2026-12-06
+
+### English
+- TikTok, and any site that refused a browser download once, now goes straight to the helper: no failed first try and no “Save as… .htm” window.
+
+### العربية
+- تيك توك، وأي موقع رفض تحميل المتصفح قبل كده، بقى بيروح للمساعد على طول: من غير محاولة فاشلة الأول ولا شباك «حفظ باسم… ‎.htm».
+
 ## 0.11.2 — 2026-12-06
 
 ### English

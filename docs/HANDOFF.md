@@ -1,6 +1,6 @@
 # Hudhud — handoff
 
-Snapshot: **2026-12-06, v0.11.2**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
+Snapshot: **2026-12-06, v0.11.3**. Give this file to the next Claude session first. It explains where the project stands, how to work on it, and what's left.
 
 > **ملخص للمستخدم:** الملف ده بيشرح لأي محادثة جديدة مع Claude كل حاجة عن هدهد: الكود، والقرارات اللي خدناها، وإزاي بنطلّع إصدار، وإيه اللي فاضل. ابدأ المحادثة الجديدة بإنك تديها لينك الريبو وتقولها تقرا `docs/HANDOFF.md`.
 
@@ -182,6 +182,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **Done in 0.11.2**
 - Failed/canceled job cards: `.act.trash` (visible on hover / focus-within) + retry. `#btnClearFailed` in the Downloads header when 2+ failed. `removeJobs()` fades cards (`removing` set keeps them out of the 1 s refresh), sends `removeJobs`, shows `#undo` for 5 s → `restoreJobs`. Test in tests/e2e12.py.
+
+**Done in 0.11.3**
+- `startDownload`: browser engine → helper up front when `refusesBrowser(pageUrl, item.url)`: built-in list `REFUSING` (tiktok.com, tiktokcdn*) plus `refusedSites` in storage, which `handOffToHelper` adds the media host to. Avoids Chrome's Save-as dialog for the 403 HTML page.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

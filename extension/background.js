@@ -426,12 +426,26 @@ function finishJob(j, state, extra = {}) {
   notify(j);
 }
 
+const siteOf = (u) => { try { return new URL(u).hostname.replace(/^(www|m|vm|vt)\./, ''); } catch { return ''; } };
+const REFUSING = ['tiktok.com', 'tiktokcdn.com', 'tiktokcdn-us.com'];
+async function refusesBrowser(...urls) {
+  const { refusedSites = [] } = await chrome.storage.local.get('refusedSites');
+  return urls.map(siteOf).some((h) => h && [...REFUSING, ...refusedSites].some((r) => h === r || h.endsWith('.' + r)));
+}
+function rememberRefusal(...urls) {
+  chrome.storage.local.get('refusedSites').then(({ refusedSites = [] }) => {
+    const add = urls.map(siteOf).filter((h) => h && !refusedSites.includes(h));
+    if (add.length) chrome.storage.local.set({ refusedSites: [...refusedSites, ...add].slice(-50) });
+  });
+}
+
 // Sites like TikTok refuse a plain browser download (they want their own headers): when the helper
 // is there, hand the job over once on its own instead of showing an error.
 function handOffToHelper(j) {
   if (j.state !== 'interrupted' || j.engine !== 'browser' || !j.req?.item || j.req.autoHelper || j.req.item.drm || j.req.item.live) return false;
   if (!/^SERVER_(FORBIDDEN|UNAUTHORIZED|BAD_CONTENT)$|^NETWORK_INVALID_REQUEST$/.test(j.error || '')) return false;
   j.req.autoHelper = true;
+  rememberRefusal(j.url);
   const id = j.jobId;
   // after this jobs update is saved, or it would write the old list over the new job
   setTimeout(() => nativeInfo().catch(() => null).then((info) => info ? retryJob({ jobId: id, engine: 'native' }) : notify(j)).catch(() => notify(j)), 300);
@@ -545,6 +559,9 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   const settings = await getSettings();
   await i18nReady;
   if (item.drm) throw new Error(t('drmBlocked'));
+  // a site that already refused a browser download (TikTok & co.) goes straight to the helper,
+  // instead of a failed try that can leave a "Save as… .htm" window behind
+  if ((engineId || settings.defaultEngine) === 'browser' && !item.live && (await refusesBrowser(pageUrl, item.url)) && (await nativeInfo())) engineId = 'native';
   const engine = getEngine(engineId || settings.defaultEngine) || getEngine('browser');
   if (!engine.canHandle(item)) {
     throw new Error(item.kind === 'direct' ? t('errEngineUnavailable') : t('errNeedsHelper', installer()));

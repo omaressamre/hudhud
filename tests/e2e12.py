@@ -45,6 +45,13 @@ async def run(p, helper):
             mine = [j for j in jobs if 'needref' in (j.get('path') or j.get('name') or j.get('file') or '') or (j.get('req') or {}).get('baseName') == 'needref']
             ok = any(j.get('engine') == 'native' for j in mine) and not any(j.get('state') == 'interrupted' for j in mine)
             print('  403 in browser → helper:', [(j.get('engine'), j.get('state'), j.get('error')) for j in mine]); fails += not ok
+            # second time: the site is remembered, so it goes straight to the helper (no failed browser try)
+            await o.evaluate("chrome.storage.local.set({jobs:[]})")
+            await o.evaluate(f"chrome.runtime.sendMessage({{type:'download',tabId:{tab},itemId:'{it[0]['id']}',baseName:'needref2',engine:'browser',variant:0}})")
+            await o.wait_for_timeout(3000)
+            jobs = await o.evaluate("chrome.storage.local.get('jobs').then(r=>r.jobs)")
+            ok2 = len(jobs) == 1 and jobs[0].get('engine') == 'native'
+            print('  remembered site → straight to helper:', [(j.get('engine'), j.get('state')) for j in jobs]); fails += not ok2
         else:
             print('  needref video not detected'); fails += 1
         # removing failed downloads: hover trash, "Clear failed (n)", undo
