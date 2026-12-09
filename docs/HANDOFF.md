@@ -205,6 +205,7 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 **On main, not released yet (the user wants one release after his tests)**
 - YouTube: the probe starts as soon as the watch page loads in the active tab (`prefetchProbe`); the page card shows "Getting qualities…" and holds Download until the qualities arrive (max 12 s), so a download can't start in "best" by accident and CC shows in time.
 - Same video again (another quality, same name): yt-dlp used to skip ("has already been downloaded") and report Done. The helper now spots that line (`alreadyThere`) and re-runs once as "name (2)" (`nextFreeBase`, `dupRetry`). Tested in e2e14 + dup_test.go.
+- The quality / CC dropdown (#menu) closes when the popup scrolls (it used to stay pinned in place over the wrong card).
 - Alt+Shift+V on a page with no detected video asks yt-dlp first (`probePage`) and only downloads if it finds one; otherwise "No video on this page".
 
 **Later / optional**

@@ -64,6 +64,14 @@ async def main():
         await pop4.wait_for_timeout(4000)
         late = await pop4.evaluate("[!!document.querySelector('#pageCard .qsel.loading'), document.querySelector('#pageCard .btn.big').disabled, document.querySelector('#pageCard .qsel').textContent, !!document.querySelector('#pageCard .qsel.cc')]")
         print('  while probing (loading, download off):', early, '· after:', late); fails += early != [True, True] or late[0] or late[1] or '1080' not in late[2] or not late[3]
+        # the quality list closes when the popup scrolls (it doesn't float over the wrong card)
+        await pop4.set_viewport_size({'width': 380, 'height': 420}); await pop4.wait_for_timeout(300)
+        await pop4.evaluate("document.querySelector('#pageCard').scrollIntoView({block:'center'})")
+        await pop4.click('#pageCard .qsel:not(.mp3):not(.cc)'); await pop4.wait_for_timeout(250)
+        opened = await pop4.evaluate("!document.querySelector('#menu').hidden")
+        await pop4.mouse.move(190, 100); await pop4.mouse.wheel(0, 150); await pop4.wait_for_timeout(300)
+        closed = await pop4.evaluate("document.querySelector('#menu').hidden")
+        print('  quality list on scroll: open', opened, '→ closed', closed); fails += not (opened and closed)
         # a page with no video at all: nothing starts, just "no video"
         open('/home/claude/hudhud/tests/.fixtures/site/novideo.html', 'w').write('<!doctype html><title>Just text</title><p>No video here.</p>')
         u3 = 'http://127.0.0.1:8765/novideo.html?fail=1'; pg3 = await ctx.new_page(); await pg3.goto(u3); await pg3.wait_for_timeout(1500)

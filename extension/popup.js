@@ -680,6 +680,9 @@ document.addEventListener('contextmenu', (e) => {
 addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx')) closeCtx(); });
 addEventListener('blur', closeCtx);
 addEventListener('scroll', closeCtx, true);
+// the quality / subtitles list is pinned where it opened: scrolling the popup closes it (like a normal dropdown),
+// except when the list itself is being scrolled
+addEventListener('scroll', (e) => { if (!$('#menu').hidden && !(e.target instanceof Element && e.target.closest('#menu'))) closeMenu(); }, true);
 $('#ctx').addEventListener('keydown', (e) => {
   const items = [...$('#ctx').querySelectorAll('button')];
   const i = items.indexOf(document.activeElement);
