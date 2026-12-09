@@ -202,7 +202,7 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - Shortcut `download-video` (Alt+Shift+V) → `shortcutDownload()`; tests call `globalThis.hhShortcut`.
 - Tests: e2e14 (pause/resume/queue/download all), e2e15 (subtitles, shortcut). Fake yt-dlp continues from `.part`, writes .srt and copies tests/fakebin/sample.mp4.
 
-**On main, not released yet (the user wants one release after his tests)**
+**Released in 0.13.1 (Dec 9)**
 - YouTube: the probe starts as soon as the watch page loads in the active tab (`prefetchProbe`); the page card shows "Getting qualities…" and holds Download until the qualities arrive (max 12 s), so a download can't start in "best" by accident and CC shows in time.
 - Same video again (another quality, same name): yt-dlp used to skip ("has already been downloaded") and report Done. Fixed by the job-only work names below (the old `alreadyThere`/`dupRetry` re-run was removed in the audit). Tested in e2e14.
 - Single downloads now run under a job-only name (`workName`: hudhud-<jobid>) and get their real name at the end (`giveRealName`: asked name or `safeFileName(title)`, "(2)"… if taken, .srt files follow). Fixes "[WinError 5] Access is denied … Facebook.temp.mp4 -> Facebook.mp4" (two "Facebook" downloads at once, or the old file open in a player) and silent overwrites. Playlists keep yt-dlp's names. Tests: name_test.go, e2e14 "same title at once".

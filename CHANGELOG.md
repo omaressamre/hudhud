@@ -4,6 +4,24 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.13.1 — 2026-12-09
+
+### English
+- YouTube: qualities and subtitles (CC) now show as soon as the page card opens; Download waits a moment for them, so it never starts in the wrong quality.
+- Downloading the same video again (say, in another quality) saves a new file, “name (2)”, instead of saying Done without downloading.
+- Fixed “Access is denied” on Facebook (and other sites) when two videos had the same name or the old file was open in a player.
+- Alt+Shift+V on a page with no video now says so, instead of starting a download that fails.
+- Cancelling a paused download now stops it and deletes its unfinished files.
+- The quality list closes when you scroll, instead of floating over the wrong video. Plus smaller fixes for subtitles drawn into the picture and odd video titles.
+
+### العربية
+- يوتيوب: الجودات والترجمة (CC) بقت تظهر أول ما كارت الفيديو يفتح، وزرار التحميل بيستنى ثانية لحد ما تيجي، فمش هيبدأ بجودة غلط.
+- لو حمّلت نفس الفيديو تاني (بجودة تانية مثلاً) بيتحفظ ملف جديد «الاسم (2)» بدل ما يقول خلص من غير ما يحمّل.
+- اتصلحت رسالة «Access is denied» في فيسبوك وغيره لما يكون فيه فيديوهين بنفس الاسم أو الملف القديم مفتوح في برنامج تشغيل.
+- Alt+Shift+V في صفحة مفيهاش فيديو بقى يقولك كده بدل ما يبدأ تحميل ويفشل.
+- إلغاء تحميل متوقف مؤقتاً بقى يوقفه فعلاً ويمسح ملفاته الناقصة.
+- قايمة الجودات بتقفل لما تعمل سكرول بدل ما تفضل عايمة فوق فيديو تاني، وتصليحات أصغر في الترجمة المكتوبة على الصورة وأسماء الفيديوهات الغريبة.
+
 ## 0.13.0 — 2026-12-09
 
 ### English
