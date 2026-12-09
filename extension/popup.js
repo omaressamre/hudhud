@@ -312,10 +312,12 @@ function subsButton(it) {
   return b;
 }
 
+const probeStarted = new Map(); // page item id → when the popup first saw it unprobed
+
 // ───────── page card (YouTube & yt-dlp sites) ─────────
 function renderPage() {
   const it = state?.items.find((i) => i.kind === 'page');
-  const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id), it.subs?.length, subPick.get(it.id), local.subMode]) : '';
+  const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id), it.subs?.length, subPick.get(it.id), local.subMode, Math.floor((Date.now() - (probeStarted.get(it?.id) || 0)) / 1000) < 13]) : '';
   if (k === keys.page) return;
   keys.page = k;
   const box = $('#pageCard');
@@ -327,11 +329,15 @@ function renderPage() {
   const opts = pageOptions(it);
   if (!picked.has(it.id) || !opts.some((o) => o.value === picked.get(it.id))) picked.set(it.id, pickQuality(opts, local.lastQuality));
   const cur = opts.find((o) => o.value === picked.get(it.id));
-  const q = el('button', { class: 'qsel', onclick: (e) => { e.stopPropagation(); openMenu(q, opts, picked.get(it.id), (v) => { picked.set(it.id, v); local.lastQuality = v; chrome.storage.local.set({ lastQuality: v }); keys.page = ''; renderPage(); }); } }, [cur.label, cur.hint ? el('span', { class: 'qsize', text: cur.hint, dir: 'ltr' }) : null, iconEl('chevron')]);
+  // still fetching the qualities: say so, and hold the download a moment so it doesn't start in "best" by accident
+  const waiting = hasNative() && !it.probed && !it.isPlaylist && Date.now() - (probeStarted.get(it.id) || Date.now()) < 12_000;
+  if (waiting && !probeStarted.has(it.id)) probeStarted.set(it.id, Date.now());
+  if (waiting) setTimeout(() => { keys.page = ''; renderPage(); }, 1000);
+  const q = waiting ? el('button', { class: 'qsel loading', disabled: true }, [el('span', { class: 'spin' }), t('loadingQualities')]) : el('button', { class: 'qsel', onclick: (e) => { e.stopPropagation(); openMenu(q, opts, picked.get(it.id), (v) => { picked.set(it.id, v); local.lastQuality = v; chrome.storage.local.set({ lastQuality: v }); keys.page = ''; renderPage(); }); } }, [cur.label, cur.hint ? el('span', { class: 'qsize', text: cur.hint, dir: 'ltr' }) : null, iconEl('chevron')]);
   const name = el('input', { class: 'input name', placeholder: t('fileNameHint'), value: names.get(it.id) ?? '', title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   const note = el('div', { class: 'note' + (it.probeError ? ' err' : ''), text: it.probeError ? `${t('errQualities')}: ${it.probeError}` : it.live ? t('liveNote') : '' });
-  const dlBtn = el('button', { class: 'btn btn-primary grow big', disabled: !hasNative() }, [iconEl('download'), t('download')]);
+  const dlBtn = el('button', { class: 'btn btn-primary grow big', disabled: !hasNative() || waiting }, [iconEl('download'), t('download')]);
   dlBtn.addEventListener('click', async () => {
     dlBtn.disabled = true;
     const v = picked.get(it.id);

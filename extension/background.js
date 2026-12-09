@@ -295,6 +295,7 @@ function cleanTitle(t) {
 
 async function syncPageItem(tabId, url, title) {
   const id = youtubeId(url);
+  let fresh = null;
   await withTab(tabId, (cur) => {
     let changed = false;
     for (const [k, it] of Object.entries(cur.items)) {
@@ -310,6 +311,7 @@ async function syncPageItem(tabId, url, title) {
           short: /\/shorts\//.test(url),
         };
         changed = true;
+        fresh = key;
       } else if (title && !ex.probedTitle && cleanTitle(title) && ex.title !== cleanTitle(title)) {
         ex.title = cleanTitle(title);
         changed = true;
@@ -317,6 +319,15 @@ async function syncPageItem(tabId, url, title) {
     }
     return changed ? undefined : false;
   });
+  // fetch the qualities and subtitles right away (in the background), so they're ready when the popup opens
+  if (fresh) prefetchProbe(tabId, fresh);
+}
+async function prefetchProbe(tabId, itemId) {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.active || !(await nativeInfo())) return; // only the tab you're looking at, and only with the helper
+    await probeItem({ tabId, itemId });
+  } catch {}
 }
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {

@@ -15,6 +15,7 @@ if 'fail' in url and 'ytfail' not in url: print('ERROR: [generic] Unsupported UR
 if '-J' in a and '--yes-playlist' in a and 'list=' in url:
     print(json.dumps({'_type': 'playlist', 'title': 'قايمة تجريبية', 'entries': [{}]*12})); sys.exit(0)
 if '-J' in a:
+    if 'slowprobe' in url: time.sleep(3)
     print(json.dumps({'title': 'Fake Page Title', 'thumbnail': 'https://example.invalid/t.jpg', 'duration': 125.0, 'extractor_key': 'Generic',
       'formats': [{'height': 360, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize': 9000000}, {'height': 1080, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize_approx': 52000000}, {'height': None, 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'filesize': 2000000}],
       'subtitles': {'ar': [{}], 'en': [{}], 'live_chat': [{}]}, 'automatic_captions': {'en-orig': [{}], 'ja-orig': [{}], 'fr': [{}], 'de': [{}]}})); sys.exit(0)

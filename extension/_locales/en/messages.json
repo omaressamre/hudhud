@@ -278,6 +278,9 @@
   "lookingForVideo": {
     "message": "Looking for a video on this page…"
   },
+  "loadingQualities": {
+    "message": "Getting qualities…"
+  },
   "downloads": {
     "message": "Downloads"
   },

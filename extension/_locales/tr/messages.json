@@ -260,6 +260,9 @@
   "lookingForVideo": {
     "message": "Bu sayfada video aranıyor…"
   },
+  "loadingQualities": {
+    "message": "Kaliteler alınıyor…"
+  },
   "downloads": {
     "message": "İndirmeler"
   },

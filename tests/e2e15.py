@@ -54,6 +54,16 @@ async def main():
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         await sw.evaluate(f"(async()=>{{const t=(await chrome.tabs.query({{url:'{u2}'}}))[0]; await hhShortcut(t)}})()"); await o.wait_for_timeout(800)
         js = await jobs(); print('  shortcut on a page with videos:', [(x['engine'], x['req']['item']['kind'], x['req']['item'].get('height')) for x in js]); fails += len(js) != 1 or js[0]['req']['item']['kind'] == 'page'
+        # YouTube: qualities are fetched as soon as the page opens; until then the card says so and Download waits
+        u4 = 'http://www.youtube.com:8765/watch?v=slowprobe1'; pg4 = await ctx.new_page(); await pg4.goto(u4); await pg4.bring_to_front(); await pg4.wait_for_timeout(800)
+        tab4 = await sw.evaluate(f"(async()=> (await chrome.tabs.query({{url:'{u4}'}}))[0].id)()")
+        pop4 = await ctx.new_page(); await pop4.set_viewport_size({'width': 380, 'height': 600})
+        await pop4.goto(f'chrome-extension://{ext}/popup.html?tabId={tab4}'); await pop4.wait_for_timeout(700)
+        early = await pop4.evaluate("[!!document.querySelector('#pageCard .qsel.loading'), document.querySelector('#pageCard .btn.big').disabled]")
+        await pop4.screenshot(path=f'{SHOTS}/probing.png')
+        await pop4.wait_for_timeout(4000)
+        late = await pop4.evaluate("[!!document.querySelector('#pageCard .qsel.loading'), document.querySelector('#pageCard .btn.big').disabled, document.querySelector('#pageCard .qsel').textContent, !!document.querySelector('#pageCard .qsel.cc')]")
+        print('  while probing (loading, download off):', early, '· after:', late); fails += early != [True, True] or late[0] or late[1] or '1080' not in late[2] or not late[3]
         # a page with no video at all: nothing starts, just "no video"
         open('/home/claude/hudhud/tests/.fixtures/site/novideo.html', 'w').write('<!doctype html><title>Just text</title><p>No video here.</p>')
         u3 = 'http://127.0.0.1:8765/novideo.html?fail=1'; pg3 = await ctx.new_page(); await pg3.goto(u3); await pg3.wait_for_timeout(1500)

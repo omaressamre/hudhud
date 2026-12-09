@@ -203,6 +203,7 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - Tests: e2e14 (pause/resume/queue/download all), e2e15 (subtitles, shortcut). Fake yt-dlp continues from `.part`, writes .srt and copies tests/fakebin/sample.mp4.
 
 **On main, not released yet (the user wants one release after his tests)**
+- YouTube: the probe starts as soon as the watch page loads in the active tab (`prefetchProbe`); the page card shows "Getting qualities…" and holds Download until the qualities arrive (max 12 s), so a download can't start in "best" by accident and CC shows in time.
 - Alt+Shift+V on a page with no detected video asks yt-dlp first (`probePage`) and only downloads if it finds one; otherwise "No video on this page".
 
 **Later / optional**

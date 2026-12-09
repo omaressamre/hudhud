@@ -278,6 +278,9 @@
   "lookingForVideo": {
     "message": "بدوّر على فيديو في الصفحة…"
   },
+  "loadingQualities": {
+    "message": "بيجيب الجودات…"
+  },
   "downloads": {
     "message": "التحميلات"
   },

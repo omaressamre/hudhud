@@ -90,6 +90,7 @@ export default {
   cmdDownload: "Bu sayfanın videosunu indir",
   noVideoHere: "Bu sayfada video yok",
   lookingForVideo: "Bu sayfada video aranıyor…",
+  loadingQualities: "Kaliteler alınıyor…",
   downloads: 'İndirmeler',
   bestQuality: 'En iyi kalite',
   audioMp3: 'Yalnızca ses · MP3',

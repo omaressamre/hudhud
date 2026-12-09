@@ -213,3 +213,6 @@ select.qsel { appearance: auto; color: var(--hh-text-primary); font-family: inhe
 .qsel.cc { font-weight: 700; letter-spacing: .5px; }
 .qsel.cc.on { border-color: var(--hh-accent-primary); color: var(--hh-accent-primary); }
 .qsel.cc .qsize { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; font-weight: 500; }
+
+.qsel.loading { flex: 1; justify-content: flex-start; gap: 8px; color: var(--hh-text-secondary); font-weight: 500; cursor: default; }
+.qsel.loading .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--hh-border-default); border-top-color: var(--hh-accent-primary); animation: spin .8s linear infinite; flex: none; }

@@ -89,6 +89,7 @@ export default {
   cmdDownload: "Descargar el video de esta página",
   noVideoHere: "No hay video en esta página",
   lookingForVideo: "Buscando un video en esta página…",
+  loadingQualities: "Obteniendo calidades…",
   downloads: 'Descargas',
   bestQuality: 'Mejor calidad',
   audioMp3: 'Solo audio · MP3',

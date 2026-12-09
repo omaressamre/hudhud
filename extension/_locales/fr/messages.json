@@ -260,6 +260,9 @@
   "lookingForVideo": {
     "message": "Recherche d’une vidéo sur cette page…"
   },
+  "loadingQualities": {
+    "message": "Récupération des qualités…"
+  },
   "downloads": {
     "message": "Téléchargements"
   },
