@@ -54,6 +54,12 @@ async def main():
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         await sw.evaluate(f"(async()=>{{const t=(await chrome.tabs.query({{url:'{u2}'}}))[0]; await hhShortcut(t)}})()"); await o.wait_for_timeout(800)
         js = await jobs(); print('  shortcut on a page with videos:', [(x['engine'], x['req']['item']['kind'], x['req']['item'].get('height')) for x in js]); fails += len(js) != 1 or js[0]['req']['item']['kind'] == 'page'
+        # a page with no video at all: nothing starts, just "no video"
+        open('/home/claude/hudhud/tests/.fixtures/site/novideo.html', 'w').write('<!doctype html><title>Just text</title><p>No video here.</p>')
+        u3 = 'http://127.0.0.1:8765/novideo.html?fail=1'; pg3 = await ctx.new_page(); await pg3.goto(u3); await pg3.wait_for_timeout(1500)
+        await o.evaluate("chrome.storage.local.set({jobs:[]})")
+        await sw.evaluate(f"(async()=>{{const t=(await chrome.tabs.query({{url:'{u3}'}}))[0]; await hhShortcut(t)}})()"); await o.wait_for_timeout(800)
+        js = await jobs(); print('  shortcut on a page without video:', len(js), 'jobs'); fails += len(js) != 0
         await ctx.close()
     print('FAILS', fails); raise SystemExit(1 if fails else 0)
 asyncio.run(main())

@@ -88,6 +88,7 @@ export default {
   jobBurning: "Añadiendo subtítulos al video",
   cmdDownload: "Descargar el video de esta página",
   noVideoHere: "No hay video en esta página",
+  lookingForVideo: "Buscando un video en esta página…",
   downloads: 'Descargas',
   bestQuality: 'Mejor calidad',
   audioMp3: 'Solo audio · MP3',

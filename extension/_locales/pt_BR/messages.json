@@ -257,6 +257,9 @@
   "noVideoHere": {
     "message": "Nenhum vídeo nesta página"
   },
+  "lookingForVideo": {
+    "message": "Procurando um vídeo nesta página…"
+  },
   "downloads": {
     "message": "Downloads"
   },

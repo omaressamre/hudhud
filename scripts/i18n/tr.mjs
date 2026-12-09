@@ -89,6 +89,7 @@ export default {
   jobBurning: "Videoya altyazı ekleniyor",
   cmdDownload: "Bu sayfanın videosunu indir",
   noVideoHere: "Bu sayfada video yok",
+  lookingForVideo: "Bu sayfada video aranıyor…",
   downloads: 'İndirmeler',
   bestQuality: 'En iyi kalite',
   audioMp3: 'Yalnızca ses · MP3',

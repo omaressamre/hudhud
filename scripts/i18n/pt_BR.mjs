@@ -88,6 +88,7 @@ export default {
   jobBurning: "Adicionando legendas ao vídeo",
   cmdDownload: "Baixar o vídeo desta página",
   noVideoHere: "Nenhum vídeo nesta página",
+  lookingForVideo: "Procurando um vídeo nesta página…",
   downloads: 'Downloads',
   bestQuality: 'Melhor qualidade',
   audioMp3: 'Só áudio · MP3',

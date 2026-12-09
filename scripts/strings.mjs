@@ -99,6 +99,7 @@ export default {
   jobBurning: ["بيكتب الترجمة على الفيديو", "Adding subtitles to the video"],
   cmdDownload: ["حمّل فيديو الصفحة دي", "Download this page’s video"],
   noVideoHere: ["مفيش فيديو في الصفحة دي", "No video on this page"],
+  lookingForVideo: ["بدوّر على فيديو في الصفحة…", "Looking for a video on this page…"],
   downloads: ['التحميلات', 'Downloads'],
   bestQuality: ['أعلى جودة', 'Best quality'],
   audioMp3: ['صوت بس · MP3', 'Audio only · MP3'],

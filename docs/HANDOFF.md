@@ -202,6 +202,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 - Shortcut `download-video` (Alt+Shift+V) → `shortcutDownload()`; tests call `globalThis.hhShortcut`.
 - Tests: e2e14 (pause/resume/queue/download all), e2e15 (subtitles, shortcut). Fake yt-dlp continues from `.part`, writes .srt and copies tests/fakebin/sample.mp4.
 
+**On main, not released yet (the user wants one release after his tests)**
+- Alt+Shift+V on a page with no detected video asks yt-dlp first (`probePage`) and only downloads if it finds one; otherwise "No video on this page".
+
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).
 - Submit the Firefox add-on to the public AMO listing (needs screenshots, description and review).

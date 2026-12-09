@@ -544,8 +544,12 @@ async function shortcutDownload(tab) {
     const best = items.filter((i) => i.kind !== 'page' && !i.drm && !i.live)
       .sort((a, b) => (b.height || 0) - (a.height || 0) || (b.size || 0) - (a.size || 0) || (b.duration || 0) - (a.duration || 0))[0];
     if (!best) {
-      if (helper) await downloadPage({ tabId: tab.id, url: tab.url, baseName: '', height, audioFormat });
-      else return toast(t('brand'), t('noVideoHere'));
+      // nothing found on the page: ask yt-dlp first, and only download if it really sees a video here
+      if (!helper) return toast(t('brand'), t('noVideoHere'));
+      toast(t('brand'), t('lookingForVideo'));
+      const r = await probePage({ tabId: tab.id }).catch(() => null);
+      if (!r || r.probeError || r.error || (!r.title && !r.heights?.length && !r.isPlaylist)) return toast(t('brand'), t('noVideoHere'));
+      await downloadPage({ tabId: tab.id, url: tab.url, baseName: '', title: r.title || '', height, audioFormat });
     } else {
       const settings = await getSettings();
       const engine = best.engines?.includes(settings.defaultEngine) ? settings.defaultEngine : (helper ? 'native' : 'browser');

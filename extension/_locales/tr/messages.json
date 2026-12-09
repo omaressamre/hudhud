@@ -257,6 +257,9 @@
   "noVideoHere": {
     "message": "Bu sayfada video yok"
   },
+  "lookingForVideo": {
+    "message": "Bu sayfada video aranıyor…"
+  },
   "downloads": {
     "message": "İndirmeler"
   },

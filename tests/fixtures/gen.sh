@@ -29,6 +29,9 @@ cat > "$OUT/ff-hls.html" <<'HTML'
 <!doctype html><html><head><meta charset="utf-8"><title>HLS fixture</title></head>
 <body><script>fetch('/hls/index.m3u8');</script></body></html>
 HTML
+cat > "$OUT/novideo.html" <<'HTML'
+<!doctype html><title>Just text</title><p>No video here.</p>
+HTML
 cat > "$OUT/needref.html" <<'HTML'
 <!doctype html><html><head><meta charset="utf-8"><title>Needs referer</title></head><body><video src="/big.mp4?needref=1" controls autoplay muted></video></body></html>
 HTML

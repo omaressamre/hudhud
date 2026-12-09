@@ -275,6 +275,9 @@
   "noVideoHere": {
     "message": "مفيش فيديو في الصفحة دي"
   },
+  "lookingForVideo": {
+    "message": "بدوّر على فيديو في الصفحة…"
+  },
   "downloads": {
     "message": "التحميلات"
   },
