@@ -277,10 +277,45 @@ function pageOptions(it) {
   return opts;
 }
 
+// ───────── subtitles on the page card ─────────
+const subPick = new Map(); // item id → language code or 'none'
+const langName = (code) => {
+  const base = code.replace(/-orig$/, '');
+  try { return new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }).of(base) || base; } catch { return base; }
+};
+function subChoice(it) {
+  if (!subPick.has(it.id)) {
+    // default: none, unless subtitles are on in the settings and one of those languages is here
+    const want = state.settings.subs ? (state.settings.subLangs || 'ar,en').split(',') : [];
+    const hit = (it.subs || []).find((x) => want.includes(x.lang.replace(/-orig$/, '')));
+    subPick.set(it.id, hit ? hit.lang : 'none');
+  }
+  return { lang: subPick.get(it.id), mode: local.subMode || 'embed' };
+}
+function subsButton(it) {
+  if (!it.subs?.length || !hasNative() || it.live) return null;
+  const { lang, mode } = subChoice(it);
+  const b = el('button', { class: 'qsel cc' + (lang !== 'none' ? ' on' : ''), title: t('subtitles'), onclick: (e) => {
+    e.stopPropagation();
+    const modes = [['embed', t('subModeEmbed')], ['srt', t('subModeSrt')], ['burn', t('subModeBurn')]];
+    openMenu(b, [
+      { value: 'none', label: t('subsNone') },
+      ...it.subs.map((x) => ({ value: x.lang, label: langName(x.lang), hint: x.auto ? t('subsAuto') : '' })),
+      '-',
+      ...modes.map(([v, l]) => ({ value: 'mode:' + v, label: l, hint: v === mode ? '✓' : '' })),
+    ], lang, (v) => {
+      if (v.startsWith('mode:')) { local.subMode = v.slice(5); chrome.storage.local.set({ subMode: local.subMode }); }
+      else subPick.set(it.id, v);
+      keys.page = ''; renderPage();
+    });
+  } }, ['CC', lang !== 'none' ? el('span', { class: 'qsize', text: langName(lang) }) : null]);
+  return b;
+}
+
 // ───────── page card (YouTube & yt-dlp sites) ─────────
 function renderPage() {
   const it = state?.items.find((i) => i.kind === 'page');
-  const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id)]) : '';
+  const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id), it.subs?.length, subPick.get(it.id), local.subMode]) : '';
   if (k === keys.page) return;
   keys.page = k;
   const box = $('#pageCard');
@@ -308,6 +343,7 @@ function renderPage() {
         height: v.startsWith('v') ? Number(v.slice(1)) : 0,
         audioFormat: v === 'mp3' || v === 'm4a' ? v : '',
         playlist: it.isPlaylist || !!playlistChecked.get(it.id),
+        ...(it.subs?.length && v.startsWith('v') ? { subLang: subChoice(it).lang, subMode: subChoice(it).mode } : {}),
       });
       flash(t('started'));
       loadJobs();
@@ -331,7 +367,7 @@ function renderPage() {
     el('div', { class: 'title', text: it.title || it.suggestedName || it.url }),
     el('div', { class: 'sub', text: [it.channel, it.site, it.short ? t('shorts') : ''].filter(Boolean).join(' · ') }),
     name,
-    el('div', { class: 'acts' }, [q, mp3, el('button', { class: 'icon-btn', title: t('more'), html: icon('more'), onclick: () => { openOpts.has(it.id) ? openOpts.delete(it.id) : openOpts.add(it.id); keys.page = ''; renderPage(); } })]),
+    el('div', { class: 'acts' }, [q, mp3, subsButton(it), el('button', { class: 'icon-btn', title: t('more'), html: icon('more'), onclick: () => { openOpts.has(it.id) ? openOpts.delete(it.id) : openOpts.add(it.id); keys.page = ''; renderPage(); } })]),
     dlBtn,
   ]);
   out.push(card);
@@ -393,8 +429,41 @@ function renderItems() {
     nodes.push(el('button', { class: 'others' + (othersOpen ? ' on' : ''), onclick: () => { othersOpen = !othersOpen; renderItems(); } }, [el('span', { text: t('otherVideos', fmtNum(groups.length)) }), iconEl('chevron')]));
     if (!othersOpen) { box.replaceChildren(...nodes); return; }
   }
+  if (groups.length > 1) {
+    // one line to take them all: as videos or as MP3
+    const all = allTargets();
+    nodes.push(el('div', { class: 'allrow' }, [
+      el('span', { text: t('videosFound', fmtNum(groups.length)) }),
+      all.audio ? el('button', { class: 'link-btn', text: t('allMp3'), onclick: () => downloadAll('mp3', false) }) : null,
+      el('button', { class: 'link-btn', text: t('downloadAll'), onclick: () => downloadAll('', false) }),
+    ]));
+  }
   for (const g of groups) nodes.push(itemCard(g));
   box.replaceChildren(...nodes);
+}
+
+/** what "download all" takes: every video found (best quality of each), plus the page's own video */
+function allTargets(withPage = true) {
+  const groups = groupItems((state?.items || []).filter((i) => i.kind !== 'page' && !i.drm && !i.pending));
+  const vids = groups.filter((g) => !g.live);
+  const page = withPage ? cardActs.get('page') : null;
+  return { vids, page, count: vids.length + (page ? 1 : 0), audio: hasNative() && vids.some((g) => g.engines.includes('native')) };
+}
+async function downloadAll(fmt = '', withPage = true) {
+  const { vids, page } = allTargets(withPage);
+  let n = 0;
+  if (page && (fmt ? page.audio : page.download)) { fmt ? page.audio(fmt) : page.download(); n++; }
+  for (const g of vids) {
+    const it = g.members?.[0] || g;
+    if (fmt && !(hasNative() && g.engines.includes('native') && g.hasAudio !== false)) continue;
+    const def = state.settings.defaultEngine;
+    try {
+      await send({ type: 'download', tabId, itemId: it.id, baseName: g.suggestedName, engine: fmt ? 'native' : (g.engines.includes(def) ? def : g.engines[0]), variant: 0, audioFormat: fmt });
+      n++;
+    } catch (e) { console.warn('[Hudhud] download all', e); }
+  }
+  toast(n ? t('startedN', fmtNum(n)) : t('nothingToDownload'), { kind: n ? 'ok' : 'err' });
+  loadJobs();
 }
 function itemCard(it) {
   let host = '';
@@ -519,14 +588,18 @@ function jobMenu(j) {
     j.error && j.error !== 'CANCELED' ? mi('copy', t('copyErrorDetails'), () => copyText(`${j.error}${src ? '\n' + src : ''}`)) : null,
     '-', remove,
   ];
-  const browserDl = j.engine === 'browser' && j.downloadId != null && j.mode !== 'hls';
+  const cancel = mi('x', t('cancelDownload'), () => send({ type: 'cancelJob', jobId: j.jobId }).catch((e) => flash(e.message, true)), { danger: true });
+  if (j.state === 'paused') return [mi('play', t('resume'), () => send({ type: 'resumeJob', jobId: j.jobId }).then(loadJobs).catch((e) => flash(e.message, true))), '-', cancel];
+  if (j.queued && j.engine === 'native') {
+    const ids = [...$('#jobs').querySelectorAll('.job.waiting')].map((c) => c.dataset.id).filter((id) => id !== j.jobId);
+    return [mi('download', t('startNext'), () => send({ type: 'reorderQueue', jobIds: [j.jobId, ...ids] }).then(loadJobs).catch((e) => flash(e.message, true))), '-', cancel];
+  }
   return [
-    browserDl ? mi('pause', t('pauseResume'), async () => {
-      const [d] = await chrome.downloads.search({ id: j.downloadId });
-      d?.paused ? chrome.downloads.resume(j.downloadId) : chrome.downloads.pause(j.downloadId);
-      setTimeout(loadJobs, 300);
+    canPause(j) ? mi('pause', t('pause'), async () => {
+      if (j.engine === 'browser') { const [d] = await chrome.downloads.search({ id: j.downloadId }); if (d?.paused) { await send({ type: 'resumeJob', jobId: j.jobId }); return setTimeout(loadJobs, 300); } }
+      await send({ type: 'pauseJob', jobId: j.jobId }).catch((e) => flash(e.message, true)); setTimeout(loadJobs, 300);
     }) : null,
-    mi('x', t('cancelDownload'), () => send({ type: 'cancelJob', jobId: j.jobId }).catch((e) => flash(e.message, true)), { danger: true }),
+    cancel,
   ];
 }
 function videoMenu(a) {
@@ -541,8 +614,12 @@ function videoMenu(a) {
   ];
 }
 function generalMenu() {
+  const all = allTargets();
   const done = jobs.filter((j) => j.state === 'complete'), failed = jobs.filter(isFailed), ended = jobs.filter((j) => j.state !== 'in_progress');
   return [
+    all.count > 1 ? mi('download', t('downloadAllN', fmtNum(all.count)), () => downloadAll('')) : null,
+    all.count > 1 && all.audio ? mi('music', t('downloadAllMp3'), () => downloadAll('mp3')) : null,
+    '-',
     ended.length ? mi('select', t('selectDownloads'), startSelect) : null,
     done.length ? mi('check', t('clearFinished'), () => removeJobs(done, ...cardsOf(done))) : null,
     failed.length ? mi('alert', t('clearFailed'), () => removeJobs(failed, ...cardsOf(failed))) : null,
@@ -654,24 +731,30 @@ async function scan() {
 // ───────── jobs ─────────
 async function jobView(j) {
   let pct = j.state === 'complete' ? 100 : Math.max(0, Math.round(j.percent || 0));
-  let status = '', detail = '', track = '', cls = '', pctText = '';
+  let status = '', detail = '', track = '', cls = '', pctText = '', bPaused = false;
   if (j.state === 'complete') {
     status = t('jobDone'); track = 'done'; cls = 'ok';
     detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? t('filesN', fmtNum(j.files)) : '', j.noAudio ? t('noAudio') : '', j.note].filter(Boolean).join(' · ');
   } else if (j.state === 'interrupted') {
     status = j.error === 'CANCELED' ? t('jobCanceled') : t('jobStopped'); track = 'error'; cls = 'err';
     detail = j.error === 'CANCELED' ? '' : jobError(j);
+  } else if (j.state === 'paused') {
+    status = t('jobPaused'); track = 'paused';
+    pctText = j.percent > 0 ? pct + '%' : '';
+    detail = j.total > 0 && j.downloaded > 0 ? `${fmtSize(j.downloaded)} / ${fmtSize(j.total)}` : '';
   } else if (j.queued) {
-    status = t('jobQueued'); detail = t('jobQueuedDetail'); track = 'queued';
+    status = t('jobQueued'); detail = t('dragToReorder'); track = 'queued';
   } else if (j.engine === 'browser' && j.downloadId != null) {
     const [d] = await chrome.downloads.search({ id: j.downloadId });
     status = t('jobDownloading');
     if (d) {
       if (d.totalBytes > 0) pct = Math.round((d.bytesReceived / d.totalBytes) * 100);
       detail = d.totalBytes > 0 ? `${fmtSize(d.bytesReceived)} / ${fmtSize(d.totalBytes)}` : fmtSize(d.bytesReceived);
-      if (d.paused) status = t('jobPaused');
+      if (d.paused) { status = t('jobPaused'); track = 'paused'; bPaused = true; }
     }
     pctText = d?.totalBytes > 0 ? pct + '%' : '';
+  } else if (j.burning) {
+    status = t('jobBurning'); pctText = pct + '%';
   } else if (j.merging || (j.percent >= 100 && j.speed !== undefined)) {
     status = j.merging ? t('jobMerging') : t('jobProcessing'); track = 'processing';
     detail = j.engine === 'native' ? 'ffmpeg' : '';
@@ -683,7 +766,11 @@ async function jobView(j) {
     if (!detail && j.state === 'in_progress' && !j.percent) status = t('starting');
   }
   let act;
-  if (j.state === 'in_progress') act = el('button', { class: 'act', title: t('cancel'), html: icon('x'), onclick: () => send({ type: 'cancelJob', jobId: j.jobId }).catch((e) => flash(e.message, true)) });
+  const cancelBtn = () => el('button', { class: 'act', title: t('cancel'), html: icon('x'), onclick: () => send({ type: 'cancelJob', jobId: j.jobId }).catch((e) => flash(e.message, true)) });
+  if (j.state === 'paused' || bPaused) act = el('span', { class: 'acts' }, [cancelBtn(), el('button', { class: 'act play', title: t('resume'), html: icon('play'), onclick: () => send({ type: 'resumeJob', jobId: j.jobId }).then(loadJobs).catch((e) => flash(e.message, true)) })]);
+  else if (j.state === 'in_progress') act = canPause(j) && !j.queued
+    ? el('span', { class: 'acts' }, [cancelBtn(), el('button', { class: 'act', title: t('pause'), html: icon('pause'), onclick: () => send({ type: 'pauseJob', jobId: j.jobId }).then(() => setTimeout(loadJobs, 300)).catch((e) => flash(e.message, true)) })])
+    : cancelBtn();
   else if (j.state === 'complete') {
     const folder = el('button', { class: 'act folder', title: t('showInFolder'), html: icon('folder'), onclick: () => send({ type: 'revealJob', jobId: j.jobId }).catch((e) => flash(e.message, true)) });
     act = canPlay(j) ? el('span', { class: 'acts' }, [el('button', { class: 'act play', title: t('play'), html: icon('play'), onclick: () => playJob(j) }), folder]) : folder;
@@ -695,12 +782,13 @@ async function jobView(j) {
   }
   const name = (j.file ? basename(j.file) : j.title || basename(j.path));
   let pick = null;
-  if (selecting && j.state !== 'in_progress') {
+  if (selecting && j.state !== 'in_progress' && j.state !== 'paused') {
     pick = el('input', { type: 'checkbox', class: 'pick', 'aria-label': name });
     pick.checked = selected.has(j.jobId);
     pick.addEventListener('change', () => { pick.checked ? selected.add(j.jobId) : selected.delete(j.jobId); updateSelbar(); });
   }
-  return el('div', { class: `job ${cls}${pick ? ' picking' : ''}${pick?.checked ? ' picked' : ''}`, 'data-id': j.jobId, onclick: pick ? (e) => { if (e.target !== pick && !e.target.closest('button')) { pick.click(); e.currentTarget.classList.toggle('picked', pick.checked); } } : null }, [
+  const queuedNow = j.state === 'in_progress' && j.queued && j.engine === 'native';
+  return el('div', { class: `job ${cls}${pick ? ' picking' : ''}${pick?.checked ? ' picked' : ''}${queuedNow ? ' waiting' : ''}${j.state === 'paused' ? ' paused' : ''}`, 'data-id': j.jobId, draggable: queuedNow ? 'true' : null, onclick: pick ? (e) => { if (e.target !== pick && !e.target.closest('button')) { pick.click(); e.currentTarget.classList.toggle('picked', pick.checked); } } : null }, [
     el('div', { class: 'r1' }, [pick, el('div', { class: 'name', text: name, title: j.file || j.path || '' }), pick ? null : act]),
     el('div', { class: 'track ' + track }, [el('i', { style: `width:${track === 'queued' ? 0 : pct}%` })]),
     el('div', { class: 'r2' }, [el('span', { class: 'st' }, [status, pctText ? el('span', { class: 'pct', text: pctText }) : null]), el('span', { class: 'det', text: detail, title: detail })]),
@@ -709,16 +797,43 @@ async function jobView(j) {
 const isFailed = (j) => j.state === 'interrupted';
 const removing = new Set(); // ids fading out right now, so the 1 s refresh doesn't bring them back
 async function renderJobs() {
-  const list = jobs.filter((j) => !removing.has(j.jobId)).slice(0, selecting ? 50 : 8);
+  // the waiting line comes first, in the order its downloads will start (drag to change it)
+  const visible = jobs.filter((j) => !removing.has(j.jobId));
+  const waiting = visible.filter((j) => j.state === 'in_progress' && j.queued && j.engine === 'native')
+    .sort((a, b) => (a.queueRank ?? 1e9) - (b.queueRank ?? 1e9) || (a.startedAt || 0) - (b.startedAt || 0));
+  const list = [...waiting, ...visible.filter((j) => !waiting.includes(j))].slice(0, selecting ? 50 : Math.max(8, waiting.length + 4));
   $('#jobsWrap').hidden = !list.length && $('#undo').hidden;
   const failed = jobs.filter((j) => isFailed(j) && !removing.has(j.jobId));
   const b = $('#btnClearFailed');
   b.hidden = failed.length < 2; // one failed download has its own trash
   b.textContent = t('removeFailed', fmtNum(failed.length));
   b.onclick = () => removeJobs(failed, ...failed.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean));
+  if (dragging) return; // don't redraw under the pointer while a card is being dragged
   const nodes = await Promise.all(list.map(jobView));
   $('#jobs').replaceChildren(...nodes);
 }
+
+// drag a waiting download up or down the line
+let dragging = null;
+const canPause = (j) => j.engine === 'native' ? !j.merging : j.downloadId != null && j.mode !== 'hls';
+$('#jobs').addEventListener('dragstart', (e) => {
+  const c = e.target.closest('.job.waiting'); if (!c) return;
+  dragging = c; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';
+});
+$('#jobs').addEventListener('dragover', (e) => {
+  if (!dragging) return;
+  const over = e.target.closest('.job.waiting'); if (!over || over === dragging) return;
+  e.preventDefault();
+  const r = over.getBoundingClientRect();
+  over.parentNode.insertBefore(dragging, e.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+});
+$('#jobs').addEventListener('dragend', async () => {
+  if (!dragging) return;
+  dragging.classList.remove('dragging'); dragging = null;
+  const ids = [...$('#jobs').querySelectorAll('.job.waiting')].map((c) => c.dataset.id);
+  await send({ type: 'reorderQueue', jobIds: ids }).catch((e) => flash(e.message, true));
+  loadJobs();
+});
 
 /** remove from the list with a short fade, then offer “Undo” for 5 s */
 let undoTimer = null;
@@ -770,7 +885,7 @@ async function loadState() {
   renderAll();
 }
 async function loadJobs() {
-  const r = await chrome.storage.local.get(['ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);
+  const r = await chrome.storage.local.get(['subMode', 'ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);
   // only the new version shows it (the old popup also sees the key just before the reload)
   if (r.justUpdated && r.justUpdated === chrome.runtime.getManifest().version) {
     justUpdated = r.justUpdated;

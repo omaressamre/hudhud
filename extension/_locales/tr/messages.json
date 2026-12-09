@@ -194,6 +194,69 @@
   "upToDateV": {
     "message": "En son sürümdesiniz ($1) ✓"
   },
+  "pause": {
+    "message": "Duraklat"
+  },
+  "resume": {
+    "message": "Devam et"
+  },
+  "startNext": {
+    "message": "Sıradakini başlat"
+  },
+  "dragToReorder": {
+    "message": "Sırayı değiştirmek için yukarı veya aşağı sürükleyin"
+  },
+  "errCantPause": {
+    "message": "Bu indirme duraklatılamaz"
+  },
+  "videosFound": {
+    "message": "$1 video bulundu"
+  },
+  "downloadAll": {
+    "message": "Tümünü indir"
+  },
+  "allMp3": {
+    "message": "Tümü MP3"
+  },
+  "downloadAllN": {
+    "message": "Tüm videoları indir ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "Tümünü MP3 olarak indir"
+  },
+  "startedN": {
+    "message": "$1 indirme başladı"
+  },
+  "nothingToDownload": {
+    "message": "İndirilebilecek video yok"
+  },
+  "subtitles": {
+    "message": "Altyazı"
+  },
+  "subsNone": {
+    "message": "Altyazısız"
+  },
+  "subsAuto": {
+    "message": "otomatik"
+  },
+  "subModeEmbed": {
+    "message": "Videonun içinde (kapatılabilir)"
+  },
+  "subModeSrt": {
+    "message": "Videonun yanında SRT dosyası"
+  },
+  "subModeBurn": {
+    "message": "Görüntüye gömülü"
+  },
+  "jobBurning": {
+    "message": "Videoya altyazı ekleniyor"
+  },
+  "cmdDownload": {
+    "message": "Bu sayfanın videosunu indir"
+  },
+  "noVideoHere": {
+    "message": "Bu sayfada video yok"
+  },
   "downloads": {
     "message": "İndirmeler"
   },

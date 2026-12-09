@@ -352,6 +352,7 @@ async function probeItem({ tabId, itemId: id }) {
     delete x.probeError;
     x.variants = (data.heights || []).map((h) => ({ height: h, label: `${h}p`, size: data.sizes?.[h] || null }));
     x.audioSizes = data.audioSizes || null;
+    x.subs = data.subs || [];
     x.duration = data.duration || x.duration;
     x.hasAudio = data.hasAudio;
     x.live = data.live;
@@ -522,6 +523,38 @@ async function checkUpdateFromMenu() {
   } else toast(t('brand'), latest === '' ? t('upToDate') : t('updateCheckFailed'));
 }
 
+// Alt+Shift+V: download this tab's main video without opening the popup, in the quality picked last time
+chrome.commands?.onCommand.addListener((cmd, tab) => { if (cmd === 'download-video') shortcutDownload(tab).catch((e) => toast(t('brand'), e.message)); });
+globalThis.hhShortcut = (tab) => shortcutDownload(tab); // tests press the shortcut through this
+async function shortcutDownload(tab) {
+  tab = tab?.id ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (!tab?.id || !/^https?:/.test(tab.url || '')) return toast(t('brand'), t('noVideoHere'));
+  await i18nReady;
+  const cur = await readTab(tab.id);
+  const items = pairItems(Object.values(cur.items || {}).filter((i) => !i.pending));
+  const page = items.find((i) => i.kind === 'page');
+  const helper = await nativeInfo().catch(() => null);
+  const { lastQuality = '' } = await chrome.storage.local.get('lastQuality');
+  const audioFormat = lastQuality === 'mp3' || lastQuality === 'm4a' ? lastQuality : '';
+  const height = /^v\d+$/.test(lastQuality) ? Number(lastQuality.slice(1)) : 0;
+  if (helper && (page || youtubeId(tab.url))) {
+    await downloadPage({ tabId: tab.id, url: page?.url || tab.url, baseName: '', title: page?.title || '', height, audioFormat });
+  } else {
+    // the biggest video found on the page (not live, not protected)
+    const best = items.filter((i) => i.kind !== 'page' && !i.drm && !i.live)
+      .sort((a, b) => (b.height || 0) - (a.height || 0) || (b.size || 0) - (a.size || 0) || (b.duration || 0) - (a.duration || 0))[0];
+    if (!best) {
+      if (helper) await downloadPage({ tabId: tab.id, url: tab.url, baseName: '', height, audioFormat });
+      else return toast(t('brand'), t('noVideoHere'));
+    } else {
+      const settings = await getSettings();
+      const engine = best.engines?.includes(settings.defaultEngine) ? settings.defaultEngine : (helper ? 'native' : 'browser');
+      await downloadDetected({ tabId: tab.id, itemId: best.id, baseName: best.suggestedName, engine, variant: 0, audioFormat: helper ? audioFormat : '' });
+    }
+  }
+  toast(t('brand'), t('started'));
+}
+
 async function contextDownload(info, tab) {
   const tabId = tab?.id;
   const hasNative = !!(await nativeInfo());
@@ -555,7 +588,7 @@ async function contextDownload(info, tab) {
 }
 
 // ───────────── التحميل ─────────────
-async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0 }) {
+async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '' }) {
   const settings = await getSettings();
   await i18nReady;
   if (item.drm) throw new Error(t('drmBlocked'));
@@ -584,21 +617,22 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
     : item.ext;
   const shownName = name || sanitizeSegment(item.title || '') || (playlist ? 'Playlist' : t('videoTitle'));
   const path = buildPath(shownName, ext, settings, rule);
-  const jobId = crypto.randomUUID();
+  const jobId = resumeOf || crypto.randomUUID(); // resume: the same job continues (yt-dlp picks up its .part file)
 
   const job = {
     jobId, engine: engine.id, downloadId: null, path, title: name, autoName: titleMode, url: item.url, pageUrl,
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
     quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : (item.variants?.[variant]?.label || ''),
-    req: { tabId, item, baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl },
+    req: { tabId, item, baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode },
     noAudio: false,
     state: 'in_progress', percent: 0, startedAt: Date.now(),
   };
-  await updateJobs((jobs) => [job, ...jobs]);
+  if (resumeOf) await updateJobs((jobs) => jobs.map((x) => x.jobId === jobId ? { ...job, percent: x.percent || 0, downloaded: x.downloaded, total: x.total, startedAt: x.startedAt } : x));
+  else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
-    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist });
+    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode });
     if (res.queued) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.queued = true; });
     if (res.downloadId != null) {
       const [d] = await chrome.downloads.search({ id: res.downloadId });
@@ -613,10 +647,40 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
       });
     }
   } catch (e) {
-    await updateJobs((jobs) => jobs.filter((x) => x.jobId !== jobId));
+    if (resumeOf) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.state = 'paused'; });
+    else await updateJobs((jobs) => jobs.filter((x) => x.jobId !== jobId));
     throw e;
   }
   return job;
+}
+
+// Pause / resume. Browser downloads: Chrome pauses them in place. Helper downloads: the helper stops
+// yt-dlp but keeps its .part file; resume runs the same request again under the same job.
+async function pauseJob({ jobId }) {
+  const { jobs = [] } = await chrome.storage.local.get('jobs');
+  const j = jobs.find((x) => x.jobId === jobId);
+  if (!j || j.state !== 'in_progress') return;
+  if (j.engine === 'native') await nativeRequest('pause', { jobId }, 8000);
+  else if (j.downloadId != null) await chrome.downloads.pause(j.downloadId);
+  else throw new Error(t('errCantPause'));
+}
+async function resumeJob({ jobId }) {
+  const { jobs = [] } = await chrome.storage.local.get('jobs');
+  const j = jobs.find((x) => x.jobId === jobId);
+  if (!j) return;
+  if (j.engine !== 'native' && j.downloadId != null) return chrome.downloads.resume(j.downloadId);
+  if (j.state !== 'paused' || !j.req) return;
+  await startDownload({ ...j.req, engineId: 'native', resumeOf: jobId });
+}
+// waiting helper downloads: start these first, in this order
+async function reorderQueue({ jobIds }) {
+  await nativeRequest('reorder', { ids: jobIds }, 8000);
+  await updateJobs((jobs) => {
+    const rank = new Map(jobIds.map((id, i) => [id, i]));
+    const q = jobs.filter((x) => rank.has(x.jobId)).sort((a, b) => rank.get(a.jobId) - rank.get(b.jobId));
+    for (const x of q) x.queueRank = rank.get(x.jobId);
+    return jobs;
+  });
 }
 
 async function downloadDetected({ tabId, itemId: id, baseName, engine, variant, audioFormat = '' }) {
@@ -654,20 +718,20 @@ async function probePage({ tabId }) {
         id: key, kind: 'page', site: r.extractor || new URL(url).hostname.replace(/^www\./, ''), url, pageUrl: url, ext: 'mp4', detectedAt: Date.now(),
         title: r.isPlaylist ? (r.playlistTitle || r.title || '') : (r.title || ''), thumb: /^https:/.test(r.thumbnail || '') ? r.thumbnail : null, thumbTried: true,
         duration: r.duration, live: r.live, hasAudio: r.hasAudio, isPlaylist: !!r.isPlaylist, playlistCount: r.playlistCount || 0,
-        variants: (r.heights || []).map((h) => ({ height: h, label: `${h}p`, size: r.sizes?.[h] || null })), audioSizes: r.audioSizes || null, probed: true, probedTitle: true, channel: r.uploader || r.channel || '',
+        variants: (r.heights || []).map((h) => ({ height: h, label: `${h}p`, size: r.sizes?.[h] || null })), audioSizes: r.audioSizes || null, subs: r.subs || [], probed: true, probedTitle: true, channel: r.uploader || r.channel || '',
       };
     });
   }
   return { ...r, suggestedName, pageUrl: url };
 }
 
-async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl }) {
+async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl, subLang = '', subMode = '' }) {
   const url = forcedUrl || await tabUrl(tabId);
   await i18nReady;
   // the title to show in the list until yt-dlp reports it: from the popup, or from an earlier probe of this URL
   const known = title || probeCache.get(url)?.data?.title || '';
   const item = { kind: 'page', url, title: known, variants: [{ height, label: height ? height + 'p' : t('bestQuality') }] };
-  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes });
+  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode });
 }
 
 // أحداث البرنامج المساعد → سجل التحميلات
@@ -678,7 +742,7 @@ onNativeEvent((m) => updateJobs((jobs) => {
     case 'queued': j.queued = true; break;
     case 'started': j.dir = m.dir; j.queued = false; break;
     case 'progress':
-      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false });
+      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn' });
       break;
     case 'title':
       // yt-dlp names the file after the video: show that name while it downloads (not for playlists)
@@ -690,6 +754,7 @@ onNativeEvent((m) => updateJobs((jobs) => {
     case 'done': finishJob(j, 'complete', { file: m.file || j.file, files: m.files }); break;
     case 'error': finishJob(j, 'interrupted', { error: m.message }); break;
     case 'canceled': finishJob(j, 'interrupted', { error: 'CANCELED' }); break;
+    case 'paused': j.state = 'paused'; j.queued = false; j.speed = ''; j.eta = ''; break;
   }
 }));
 
@@ -1015,6 +1080,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!j?.req) throw new Error(t('errJobNotFound'));
       return startDownload({ ...j.req });
     })); return true;
+    case 'pauseJob': reply(pauseJob(msg)); return true;
+    case 'resumeJob': reply(resumeJob(msg)); return true;
+    case 'reorderQueue': reply(reorderQueue(msg)); return true;
     case 'removeJobs': reply(updateJobs((jobs) => jobs.filter((x) => !msg.jobIds.includes(x.jobId)))); return true;
     // undo in the popup: put removed jobs back where they were (newest first)
     case 'restoreJobs': reply(updateJobs((jobs) => [...jobs.filter((x) => !msg.jobs.some((r) => r.jobId === x.jobId)), ...msg.jobs].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)))); return true;

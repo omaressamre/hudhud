@@ -33,7 +33,7 @@ pass "helper"
 
 # 5) full: media unit tests + end-to-end in Chrome
 export HH_HOST=/tmp/hhhost/hudhud-helper
-cp tests/fakebin/yt-dlp /tmp/hhhost/yt-dlp && chmod +x /tmp/hhhost/yt-dlp
+cp tests/fakebin/yt-dlp tests/fakebin/sample.mp4 /tmp/hhhost/ && chmod +x /tmp/hhhost/yt-dlp
 node tests/test.mjs
 pass "media unit"
 SITE="${HH_SITE:-$ROOT/tests/.fixtures/site}"
@@ -42,7 +42,7 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 sleep 1
 python3 tests/isoseg.py
-for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11 e2e12 e2e13; do
+for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11 e2e12 e2e13 e2e14 e2e15; do
   echo "── $t"; timeout 300 python3 "tests/$t.py"
 done
 pass "e2e"

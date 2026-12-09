@@ -199,3 +199,17 @@ select.qsel { appearance: auto; color: var(--hh-text-primary); font-family: inhe
 .toast .link-btn:hover { background: rgba(255,255,255,.1); }
 .toast .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #F5A25D; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* pause / waiting line */
+.job .track.paused i { background: var(--hh-text-secondary); }
+.job.waiting { cursor: grab; }
+.job.waiting .r1::before { content: ''; flex: none; width: 10px; height: 14px; margin-inline-end: 2px; opacity: .45;
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 0 0 / 5px 5px; color: var(--hh-text-secondary); }
+.job.dragging { opacity: .55; outline: 2px dashed var(--hh-accent-primary); outline-offset: -2px; }
+
+.allrow { display: flex; align-items: center; gap: 4px; padding: 2px 2px 0; font-size: 12px; color: var(--hh-text-secondary); }
+.allrow span { flex: 1; }
+
+.qsel.cc { font-weight: 700; letter-spacing: .5px; }
+.qsel.cc.on { border-color: var(--hh-accent-primary); color: var(--hh-accent-primary); }
+.qsel.cc .qsize { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; font-weight: 500; }

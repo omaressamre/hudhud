@@ -4,6 +4,22 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.13.0 — 2026-12-09
+
+### English
+- Pause and resume any download, including the helper’s (YouTube, TikTok, MP3): it continues from where it stopped.
+- Downloads waiting their turn show at the top of the list; drag them to change the order, or right-click → Start next.
+- Download all the videos on a page at once, as videos or as MP3 (the row above the videos, or right-click).
+- Subtitles: the CC button on the video card lists the video’s languages; save them inside the video, as an SRT file next to it, or drawn into the picture.
+- Alt+Shift+V downloads the current page’s video without opening Hudhud (in the quality you picked last).
+
+### العربية
+- وقفة مؤقتة وكمّل لأي تحميل، حتى اللي بيعدي على المساعد (يوتيوب وتيك توك والـ MP3): بيكمّل من مكان ما وقف.
+- التحميلات اللي مستنية دورها بتظهر أول القايمة، وتقدر تسحبها عشان تغيّر الترتيب، أو كليك يمين ← «ابدأه بعد اللي شغال».
+- حمّل كل الفيديوهات اللي في الصفحة مرة واحدة، فيديو أو MP3، من السطر اللي فوق الفيديوهات أو من الكليك يمين.
+- الترجمة: زرار CC على كارت الفيديو بيعرض لغات الفيديو. تقدر تحطها جوه الفيديو، أو ملف SRT جنبه، أو مكتوبة على الصورة.
+- Alt+Shift+V بيحمّل فيديو الصفحة اللي انت عليها من غير ما تفتح هدهد، بالجودة اللي اخترتها آخر مرة.
+
 ## 0.12.1 — 2026-12-06
 
 ### English

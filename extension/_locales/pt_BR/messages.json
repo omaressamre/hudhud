@@ -194,6 +194,69 @@
   "upToDateV": {
     "message": "Você está na versão mais recente ($1) ✓"
   },
+  "pause": {
+    "message": "Pausar"
+  },
+  "resume": {
+    "message": "Continuar"
+  },
+  "startNext": {
+    "message": "Iniciar em seguida"
+  },
+  "dragToReorder": {
+    "message": "Arraste para cima ou para baixo para mudar a ordem"
+  },
+  "errCantPause": {
+    "message": "Este download não pode ser pausado"
+  },
+  "videosFound": {
+    "message": "$1 vídeos encontrados"
+  },
+  "downloadAll": {
+    "message": "Baixar tudo"
+  },
+  "allMp3": {
+    "message": "Tudo em MP3"
+  },
+  "downloadAllN": {
+    "message": "Baixar todos os vídeos ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "Baixar tudo em MP3"
+  },
+  "startedN": {
+    "message": "$1 downloads iniciados"
+  },
+  "nothingToDownload": {
+    "message": "Nenhum vídeo pode ser baixado"
+  },
+  "subtitles": {
+    "message": "Legendas"
+  },
+  "subsNone": {
+    "message": "Sem legendas"
+  },
+  "subsAuto": {
+    "message": "automáticas"
+  },
+  "subModeEmbed": {
+    "message": "Dentro do vídeo (dá para desligar)"
+  },
+  "subModeSrt": {
+    "message": "Arquivo SRT ao lado do vídeo"
+  },
+  "subModeBurn": {
+    "message": "Gravadas na imagem"
+  },
+  "jobBurning": {
+    "message": "Adicionando legendas ao vídeo"
+  },
+  "cmdDownload": {
+    "message": "Baixar o vídeo desta página"
+  },
+  "noVideoHere": {
+    "message": "Nenhum vídeo nesta página"
+  },
   "downloads": {
     "message": "Downloads"
   },

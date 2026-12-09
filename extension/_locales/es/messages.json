@@ -194,6 +194,69 @@
   "upToDateV": {
     "message": "Tienes la última versión ($1) ✓"
   },
+  "pause": {
+    "message": "Pausar"
+  },
+  "resume": {
+    "message": "Reanudar"
+  },
+  "startNext": {
+    "message": "Empezar a continuación"
+  },
+  "dragToReorder": {
+    "message": "Arrástrala arriba o abajo para cambiar el orden"
+  },
+  "errCantPause": {
+    "message": "Esta descarga no se puede pausar"
+  },
+  "videosFound": {
+    "message": "$1 videos encontrados"
+  },
+  "downloadAll": {
+    "message": "Descargar todo"
+  },
+  "allMp3": {
+    "message": "Todo en MP3"
+  },
+  "downloadAllN": {
+    "message": "Descargar todos los videos ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "Descargar todo en MP3"
+  },
+  "startedN": {
+    "message": "Se iniciaron $1 descargas"
+  },
+  "nothingToDownload": {
+    "message": "No hay videos que se puedan descargar"
+  },
+  "subtitles": {
+    "message": "Subtítulos"
+  },
+  "subsNone": {
+    "message": "Sin subtítulos"
+  },
+  "subsAuto": {
+    "message": "automáticos"
+  },
+  "subModeEmbed": {
+    "message": "Dentro del video (se pueden desactivar)"
+  },
+  "subModeSrt": {
+    "message": "Archivo SRT junto al video"
+  },
+  "subModeBurn": {
+    "message": "Grabados en la imagen"
+  },
+  "jobBurning": {
+    "message": "Añadiendo subtítulos al video"
+  },
+  "cmdDownload": {
+    "message": "Descargar el video de esta página"
+  },
+  "noVideoHere": {
+    "message": "No hay video en esta página"
+  },
   "downloads": {
     "message": "Descargas"
   },

@@ -212,6 +212,69 @@
   "upToDateV": {
     "message": "You’re on the latest version ($1) ✓"
   },
+  "pause": {
+    "message": "Pause"
+  },
+  "resume": {
+    "message": "Resume"
+  },
+  "startNext": {
+    "message": "Start next"
+  },
+  "dragToReorder": {
+    "message": "Drag up or down to change the order"
+  },
+  "errCantPause": {
+    "message": "This download can’t be paused"
+  },
+  "videosFound": {
+    "message": "$1 videos found"
+  },
+  "downloadAll": {
+    "message": "Download all"
+  },
+  "allMp3": {
+    "message": "All as MP3"
+  },
+  "downloadAllN": {
+    "message": "Download all videos ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "Download all as MP3"
+  },
+  "startedN": {
+    "message": "Started $1 downloads"
+  },
+  "nothingToDownload": {
+    "message": "No videos that can be downloaded"
+  },
+  "subtitles": {
+    "message": "Subtitles"
+  },
+  "subsNone": {
+    "message": "No subtitles"
+  },
+  "subsAuto": {
+    "message": "auto"
+  },
+  "subModeEmbed": {
+    "message": "Inside the video (can be turned off)"
+  },
+  "subModeSrt": {
+    "message": "SRT file next to the video"
+  },
+  "subModeBurn": {
+    "message": "Burned into the picture"
+  },
+  "jobBurning": {
+    "message": "Adding subtitles to the video"
+  },
+  "cmdDownload": {
+    "message": "Download this page’s video"
+  },
+  "noVideoHere": {
+    "message": "No video on this page"
+  },
   "downloads": {
     "message": "Downloads"
   },

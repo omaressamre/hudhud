@@ -29,27 +29,29 @@ import (
 	"time"
 )
 
-const Version = "0.12.1"
+const Version = "0.13.0"
 
 type Req struct {
-	ID        string `json:"id"`
-	Cmd       string `json:"cmd"`
-	JobID     string `json:"jobId"`
-	URL       string `json:"url"`
-	AudioURL  string `json:"audioUrl"`
-	Referer   string `json:"referer"`
-	UserAgent string `json:"userAgent"`
-	Height    int    `json:"height"`
-	AudioOnly bool   `json:"audioOnly"`
-	BaseDir   string `json:"baseDir"`
-	RelDir    string `json:"relDir"`
-	Name      string `json:"name"`
-	Cookies   string `json:"cookies"`
-	File      string `json:"file"`
+	ID        string   `json:"id"`
+	Cmd       string   `json:"cmd"`
+	JobID     string   `json:"jobId"`
+	IDs       []string `json:"ids,omitempty"` // reorder: waiting jobs, first to start first
+	URL       string   `json:"url"`
+	AudioURL  string   `json:"audioUrl"`
+	Referer   string   `json:"referer"`
+	UserAgent string   `json:"userAgent"`
+	Height    int      `json:"height"`
+	AudioOnly bool     `json:"audioOnly"`
+	BaseDir   string   `json:"baseDir"`
+	RelDir    string   `json:"relDir"`
+	Name      string   `json:"name"`
+	Cookies   string   `json:"cookies"`
+	File      string   `json:"file"`
 
 	Playlist    bool   `json:"playlist"`
 	Subs        bool   `json:"subs"`
 	SubLangs    string `json:"subLangs"`
+	SubMode     string `json:"subMode"`     // "" or embed: a track inside the video · srt: a file next to it · burn: drawn into the picture
 	AudioFormat string `json:"audioFormat"` // "" | mp3 | m4a
 	EmbedMeta   bool   `json:"embedMeta"`
 	EmbedThumb  bool   `json:"embedThumb"`
@@ -65,9 +67,19 @@ type job struct {
 	mu       sync.Mutex
 	cmd      *exec.Cmd
 	canceled bool
+	paused   bool // stopped on purpose: keep yt-dlp's .part files so the same request continues later
 }
 
 func (j *job) isCanceled() bool { j.mu.Lock(); defer j.mu.Unlock(); return j.canceled }
+func (j *job) isPaused() bool   { j.mu.Lock(); defer j.mu.Unlock(); return j.paused }
+
+// stopEvent: what a job that was stopped reports
+func stopEvent(j *job) string {
+	if j.isPaused() {
+		return "paused"
+	}
+	return "canceled"
+}
 
 var (
 	outMu  sync.Mutex
@@ -84,6 +96,7 @@ type limiter struct {
 	mu       sync.Mutex
 	cond     *sync.Cond
 	max, cur int
+	waiting  []string // job ids in the order they start; the extension can reorder it
 }
 
 func newLimiter(n int) *limiter {
@@ -96,11 +109,14 @@ func (l *limiter) activeCount() int { l.mu.Lock(); defer l.mu.Unlock(); return l
 
 func (l *limiter) busy() bool { l.mu.Lock(); defer l.mu.Unlock(); return l.cur >= l.max }
 
-func (l *limiter) acquire(canceled func() bool, onWait func()) bool {
+func (l *limiter) acquire(id string, canceled func() bool, onWait func()) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.waiting = append(l.waiting, id)
+	defer l.drop(id)
 	waited := false
-	for l.cur >= l.max && !canceled() {
+	// a job starts when there's a free slot and it's among the first in line
+	for !canceled() && (l.cur >= l.max || l.place(id) >= l.max-l.cur) {
 		if !waited {
 			waited = true
 			onWait()
@@ -112,6 +128,51 @@ func (l *limiter) acquire(canceled func() bool, onWait func()) bool {
 	}
 	l.cur++
 	return true
+}
+
+func (l *limiter) place(id string) int {
+	for i, x := range l.waiting {
+		if x == id {
+			return i
+		}
+	}
+	return len(l.waiting)
+}
+
+func (l *limiter) drop(id string) {
+	for i, x := range l.waiting {
+		if x == id {
+			l.waiting = append(l.waiting[:i], l.waiting[i+1:]...)
+			return
+		}
+	}
+}
+
+// reorder puts the given ids first, in that order; ids not given keep their place after them
+func (l *limiter) reorder(ids []string) {
+	l.mu.Lock()
+	next := []string{}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if l.place(id) < len(l.waiting) && !seen[id] {
+			next = append(next, id)
+			seen[id] = true
+		}
+	}
+	for _, id := range l.waiting {
+		if !seen[id] {
+			next = append(next, id)
+		}
+	}
+	l.waiting = next
+	l.mu.Unlock()
+	l.cond.Broadcast()
+}
+
+func (l *limiter) queue() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string{}, l.waiting...)
 }
 
 func (l *limiter) release() { l.mu.Lock(); l.cur--; l.mu.Unlock(); l.cond.Broadcast() }
@@ -247,6 +308,12 @@ func handle(q *Req) {
 	case "cancel":
 		cancelJob(q.JobID)
 		reply(q.ID, nil)
+	case "pause":
+		stopJob(q.JobID, true)
+		reply(q.ID, nil)
+	case "reorder":
+		lim.reorder(q.IDs)
+		reply(q.ID, map[string]any{"queue": lim.queue()})
 	case "active":
 		// jobs this helper is running or queueing: the extension drops "running" entries that aren't here
 		jobsMu.Lock()
@@ -622,7 +689,12 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 		if strings.TrimSpace(langs) == "" {
 			langs = "ar,en"
 		}
-		args = append(args, "--write-subs", "--write-auto-subs", "--sub-langs", langs, "--embed-subs")
+		args = append(args, "--write-subs", "--write-auto-subs", "--sub-langs", langs)
+		if q.SubMode == "srt" || q.SubMode == "burn" {
+			args = append(args, "--convert-subs", "srt")
+		} else {
+			args = append(args, "--embed-subs")
+		}
 	}
 	if q.EmbedMeta {
 		args = append(args, "--embed-metadata")
@@ -680,8 +752,8 @@ func enqueue(q *Req) (string, bool, error) {
 	go func() {
 		defer wg.Done()
 		defer func() { jobsMu.Lock(); delete(jobs, q.JobID); jobsMu.Unlock() }()
-		if !lim.acquire(j.isCanceled, func() { event(q.JobID, "queued", nil) }) {
-			event(q.JobID, "canceled", nil)
+		if !lim.acquire(q.JobID, j.isCanceled, func() { event(q.JobID, "queued", nil) }) {
+			event(q.JobID, stopEvent(j), nil)
 			return
 		}
 		defer lim.release()
@@ -756,7 +828,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 	cmd.Dir = outDir
 	stdout, stderr, err := startProc(j, cmd)
 	if err == errCanceled {
-		event(q.JobID, "canceled", nil)
+		event(q.JobID, stopEvent(j), nil)
 		return
 	}
 	if err != nil {
@@ -835,6 +907,12 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		runMerge(q, j, outDir, name)
 		return
 	}
+	// subtitles drawn into the picture: one more ffmpeg pass over the finished video
+	if err == nil && q.SubMode == "burn" && q.Subs && !q.Playlist && q.AudioFormat == "" && !q.AudioOnly && len(files) > 0 && !j.isCanceled() {
+		if berr := burnSubs(q, j, files[len(files)-1]); berr != nil && !j.isCanceled() {
+			log.Printf("job %s: burning subtitles failed: %v", q.JobID, berr) // the video is still there, with its .srt next to it
+		}
+	}
 	finish(q, j, err, errLines, func() map[string]any {
 		out := map[string]any{"files": len(files)}
 		switch {
@@ -862,6 +940,12 @@ func unsafeExt(lines []string) bool {
 
 func finish(q *Req, j *job, err error, errLines []string, doneData func() map[string]any, cleanup func()) {
 	switch {
+	case j.isPaused():
+		// yt-dlp keeps its .part file and continues it when the same request runs again
+		if q.Cmd == "merge" {
+			cleanup() // ffmpeg can't continue a file: it starts over on resume
+		}
+		event(q.JobID, "paused", nil)
 	case j.isCanceled():
 		cleanup()
 		event(q.JobID, "canceled", nil)
@@ -926,7 +1010,7 @@ func runMerge(q *Req, j *job, outDir, name string) {
 	cmd.Dir = outDir
 	stdout, stderr, err := startProc(j, cmd)
 	if err == errCanceled {
-		event(q.JobID, "canceled", nil)
+		event(q.JobID, stopEvent(j), nil)
 		return
 	}
 	if err != nil {
@@ -1001,6 +1085,79 @@ func runMerge(q *Req, j *job, outDir, name string) {
 	finish(q, j, err, ffmpegErrors(errLines), func() map[string]any {
 		return map[string]any{"file": out, "files": 1}
 	}, func() { os.Remove(out) })
+}
+
+// burnSubs draws the video's .srt into the picture (re-encodes the video, keeps the sound).
+// It works in the video's folder with a plain file name, so no path ever needs escaping for ffmpeg's filter.
+func burnSubs(q *Req, j *job, video string) error {
+	ff := tool("ffmpeg")
+	if ff == "" {
+		return errors.New("ffmpeg missing")
+	}
+	dir, base := filepath.Dir(video), strings.TrimSuffix(filepath.Base(video), filepath.Ext(video))
+	subs, _ := filepath.Glob(filepath.Join(dir, globEscape(base)+".*.srt"))
+	if len(subs) == 0 {
+		return errors.New("no subtitle file")
+	}
+	tmpSub := filepath.Join(dir, "hudhud-subs.srt")
+	data, err := os.ReadFile(subs[0])
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(tmpSub, data, 0o644); err != nil {
+		return err
+	}
+	defer os.Remove(tmpSub)
+	tmpOut := filepath.Join(dir, "hudhud-burn.tmp.mp4")
+	cmd := exec.Command(ff, "-y", "-hide_banner", "-i", filepath.Base(video), "-vf", "subtitles=hudhud-subs.srt",
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", "-movflags", "+faststart",
+		"-progress", "pipe:1", "-nostats", filepath.Base(tmpOut))
+	cmd.Dir = dir
+	stdout, stderr, err := startProc(j, cmd)
+	if err != nil {
+		return err
+	}
+	var duration float64
+	go func() {
+		sc := bufio.NewScanner(stderr)
+		for sc.Scan() {
+			if m := durRe.FindStringSubmatch(sc.Text()); m != nil && duration == 0 {
+				h, _ := strconv.ParseFloat(m[1], 64)
+				mi, _ := strconv.ParseFloat(m[2], 64)
+				se, _ := strconv.ParseFloat(m[3], 64)
+				duration = h*3600 + mi*60 + se
+			}
+		}
+	}()
+	sc := bufio.NewScanner(stdout)
+	last := time.Time{}
+	for sc.Scan() {
+		k, v, ok := strings.Cut(sc.Text(), "=")
+		if !ok || (k != "out_time_us" && k != "out_time_ms") || duration <= 0 || time.Since(last) < 400*time.Millisecond {
+			continue
+		}
+		us, _ := strconv.ParseFloat(v, 64)
+		last = time.Now()
+		event(q.JobID, "progress", map[string]any{"percent": min(99.0, us/1e6/duration*100), "stage": "burn", "speed": "", "eta": ""})
+	}
+	if err := cmd.Wait(); err != nil {
+		os.Remove(tmpOut)
+		return err
+	}
+	if err := os.Rename(tmpOut, video); err != nil {
+		os.Remove(tmpOut)
+		return err
+	}
+	for _, s := range subs {
+		os.Remove(s) // drawn into the picture now
+	}
+	return nil
+}
+
+// globEscape: a file name used as a literal inside filepath.Glob
+func globEscape(s string) string {
+	r := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]")
+	return r.Replace(s)
 }
 
 func fmtRate(bps float64) string {
@@ -1100,7 +1257,9 @@ func removePartials(dir, name string) {
 	}
 }
 
-func cancelJob(id string) {
+func cancelJob(id string) { stopJob(id, false) }
+
+func stopJob(id string, pause bool) {
 	jobsMu.Lock()
 	j := jobs[id]
 	jobsMu.Unlock()
@@ -1109,6 +1268,7 @@ func cancelJob(id string) {
 	}
 	j.mu.Lock()
 	j.canceled = true
+	j.paused = pause
 	cmd := j.cmd
 	j.mu.Unlock()
 	lim.cond.Broadcast() // لو كان مستني في الطابور
@@ -1120,17 +1280,53 @@ func cancelJob(id string) {
 // ───────────── فحص الصفحة (yt-dlp -J) ─────────────
 
 type ytInfo struct {
-	Type          string            `json:"_type"`
-	Title         string            `json:"title"`
-	Duration      float64           `json:"duration"`
-	Extractor     string            `json:"extractor_key"`
-	IsLive        bool              `json:"is_live"`
-	Thumbnail     string            `json:"thumbnail"`
-	Uploader      string            `json:"uploader"`
-	Channel       string            `json:"channel"`
-	PlaylistCount int               `json:"playlist_count"`
-	Entries       []json.RawMessage `json:"entries"`
-	Formats       []ytFormat        `json:"formats"`
+	Type          string                     `json:"_type"`
+	Title         string                     `json:"title"`
+	Duration      float64                    `json:"duration"`
+	Extractor     string                     `json:"extractor_key"`
+	IsLive        bool                       `json:"is_live"`
+	Thumbnail     string                     `json:"thumbnail"`
+	Uploader      string                     `json:"uploader"`
+	Channel       string                     `json:"channel"`
+	PlaylistCount int                        `json:"playlist_count"`
+	Entries       []json.RawMessage          `json:"entries"`
+	Formats       []ytFormat                 `json:"formats"`
+	Subtitles     map[string]json.RawMessage `json:"subtitles"`
+	AutoCaptions  map[string]json.RawMessage `json:"automatic_captions"`
+}
+
+// subtitle languages worth offering: everything the uploader added, and the automatic ones only
+// in the video's own language (yt-dlp lists ~100 machine translations otherwise)
+func subLangs(in ytInfo) []map[string]any {
+	out := []map[string]any{}
+	seen := map[string]bool{}
+	langs := make([]string, 0, len(in.Subtitles))
+	for l := range in.Subtitles {
+		langs = append(langs, l)
+	}
+	sort.Strings(langs)
+	for _, l := range langs {
+		if l == "live_chat" || seen[l] {
+			continue
+		}
+		seen[l] = true
+		out = append(out, map[string]any{"lang": l, "auto": false})
+	}
+	auto := make([]string, 0)
+	for l := range in.AutoCaptions {
+		if strings.HasSuffix(l, "-orig") {
+			auto = append(auto, l)
+		}
+	}
+	sort.Strings(auto)
+	for _, l := range auto {
+		base := strings.TrimSuffix(l, "-orig")
+		if !seen[base] {
+			seen[base] = true
+			out = append(out, map[string]any{"lang": l, "auto": true})
+		}
+	}
+	return out
 }
 
 type ytFormat struct {
@@ -1285,6 +1481,7 @@ func probe(q *Req) (map[string]any, error) {
 		heights = []int{}
 	}
 	res["heights"] = heights
+	res["subs"] = subLangs(*in)
 	res["hasAudio"] = hasAudio || len(in.Formats) == 0
 	sizes, audio := estimateSizes(in.Formats, in.Duration)
 	bySize := map[string]any{}

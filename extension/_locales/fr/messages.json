@@ -194,6 +194,69 @@
   "upToDateV": {
     "message": "Vous avez la dernière version ($1) ✓"
   },
+  "pause": {
+    "message": "Pause"
+  },
+  "resume": {
+    "message": "Reprendre"
+  },
+  "startNext": {
+    "message": "Démarrer ensuite"
+  },
+  "dragToReorder": {
+    "message": "Glissez vers le haut ou le bas pour changer l’ordre"
+  },
+  "errCantPause": {
+    "message": "Ce téléchargement ne peut pas être mis en pause"
+  },
+  "videosFound": {
+    "message": "$1 vidéos trouvées"
+  },
+  "downloadAll": {
+    "message": "Tout télécharger"
+  },
+  "allMp3": {
+    "message": "Tout en MP3"
+  },
+  "downloadAllN": {
+    "message": "Télécharger toutes les vidéos ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "Tout télécharger en MP3"
+  },
+  "startedN": {
+    "message": "$1 téléchargements lancés"
+  },
+  "nothingToDownload": {
+    "message": "Aucune vidéo téléchargeable"
+  },
+  "subtitles": {
+    "message": "Sous-titres"
+  },
+  "subsNone": {
+    "message": "Sans sous-titres"
+  },
+  "subsAuto": {
+    "message": "auto"
+  },
+  "subModeEmbed": {
+    "message": "Dans la vidéo (désactivables)"
+  },
+  "subModeSrt": {
+    "message": "Fichier SRT à côté de la vidéo"
+  },
+  "subModeBurn": {
+    "message": "Incrustés dans l’image"
+  },
+  "jobBurning": {
+    "message": "Ajout des sous-titres à la vidéo"
+  },
+  "cmdDownload": {
+    "message": "Télécharger la vidéo de cette page"
+  },
+  "noVideoHere": {
+    "message": "Pas de vidéo sur cette page"
+  },
   "downloads": {
     "message": "Téléchargements"
   },

@@ -212,6 +212,69 @@
   "upToDateV": {
     "message": "عندك آخر إصدار ($1) ✓"
   },
+  "pause": {
+    "message": "وقفة مؤقتة"
+  },
+  "resume": {
+    "message": "كمّل"
+  },
+  "startNext": {
+    "message": "ابدأه بعد اللي شغال"
+  },
+  "dragToReorder": {
+    "message": "اسحبه لفوق أو تحت عشان تغيّر الترتيب"
+  },
+  "errCantPause": {
+    "message": "التحميل ده مينفعش يتوقف مؤقتاً"
+  },
+  "videosFound": {
+    "message": "لقيت $1 فيديو"
+  },
+  "downloadAll": {
+    "message": "حمّل الكل"
+  },
+  "allMp3": {
+    "message": "الكل MP3"
+  },
+  "downloadAllN": {
+    "message": "حمّل كل الفيديوهات ($1)"
+  },
+  "downloadAllMp3": {
+    "message": "حمّل الكل MP3"
+  },
+  "startedN": {
+    "message": "بدأ تحميل $1"
+  },
+  "nothingToDownload": {
+    "message": "مفيش فيديوهات ينفع تتحمّل"
+  },
+  "subtitles": {
+    "message": "الترجمة"
+  },
+  "subsNone": {
+    "message": "من غير ترجمة"
+  },
+  "subsAuto": {
+    "message": "تلقائية"
+  },
+  "subModeEmbed": {
+    "message": "جوه الفيديو (تقدر تقفلها)"
+  },
+  "subModeSrt": {
+    "message": "ملف SRT جنب الفيديو"
+  },
+  "subModeBurn": {
+    "message": "مكتوبة على الصورة"
+  },
+  "jobBurning": {
+    "message": "بيكتب الترجمة على الفيديو"
+  },
+  "cmdDownload": {
+    "message": "حمّل فيديو الصفحة دي"
+  },
+  "noVideoHere": {
+    "message": "مفيش فيديو في الصفحة دي"
+  },
   "downloads": {
     "message": "التحميلات"
   },
