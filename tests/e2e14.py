@@ -73,6 +73,17 @@ async def main():
             if running and running[0]['jobId'] in waiting: break
             await o.wait_for_timeout(400)
         print('  queue:', len(waiting), 'waiting · next started:', running[0]['jobId'] == waiting[-1] if running else None); fails += not running or running[0]['jobId'] != waiting[-1]
+        # 2b) two downloads with the same title at the same time: both kept ("Fake Page Title" and "(2)")
+        await o.evaluate("chrome.storage.local.set({jobs:[]})")
+        await o.evaluate("chrome.storage.local.get('settings').then(r=>chrome.storage.local.set({settings:{...r.settings, maxConcurrent:3}}))"); await o.wait_for_timeout(400)
+        for k in (1, 2):
+            await o.evaluate(f"chrome.runtime.sendMessage({{type:'downloadPage', tabId: 0, url: 'http://www.youtube.com:8765/watch?v=twin{k}', baseName: ''}})")
+        for _ in range(40):
+            js = await jobs()
+            if len(js) == 2 and all(x['state'] != 'in_progress' for x in js): break
+            await o.wait_for_timeout(400)
+        twins = sorted(os.path.basename(x) for x in glob.glob(f'{OUT}/**/Fake Page Title*.mp4', recursive=True))
+        print('  same title at once →', twins); fails += twins != ['Fake Page Title (2).mp4', 'Fake Page Title.mp4']
         # 3) download all on a page with several videos
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         await o.evaluate("chrome.storage.local.get('settings').then(r=>chrome.storage.local.set({settings:{...r.settings, maxConcurrent:3}}))")

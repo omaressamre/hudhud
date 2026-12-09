@@ -27,6 +27,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const Version = "0.13.0"
@@ -713,11 +714,12 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 		args = append(args, "-o", filepath.Join(outDir, "%(playlist_title).100B", "%(playlist_index)03d - %(title).120B.%(ext)s"))
 	case q.Playlist:
 		args = append(args, "-o", filepath.Join(outDir, esc, "%(playlist_index)03d - %(title).120B.%(ext)s"))
-	case name == "":
-		args = append(args, "-o", filepath.Join(outDir, "%(title).150B.%(ext)s"))
 	default:
-		args = append(args, "-o", filepath.Join(outDir, esc+".%(ext)s"))
+		// one video: download under a name only this job uses, then give it its real name at the end
+		// (two downloads called "Facebook" can't collide, and an existing file is never overwritten)
+		args = append(args, "-o", filepath.Join(outDir, workName(q)+".%(ext)s"))
 	}
+	_ = esc
 	return append(args, "--", q.URL)
 }
 
@@ -842,6 +844,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 	var (
 		files    []string
 		errLines []string
+		title    string
 		last     time.Time
 		lastPct  = -1.0
 		part     = 1
@@ -889,7 +892,8 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		case strings.HasPrefix(line, "VSFILE "):
 			files = append(files, strings.TrimSpace(line[7:]))
 		case strings.HasPrefix(line, "VSTITLE "):
-			event(q.JobID, "title", map[string]any{"title": strings.TrimSpace(line[8:])})
+			title = strings.TrimSpace(line[8:])
+			event(q.JobID, "title", map[string]any{"title": title})
 		default:
 			log.Printf("job %s %s: %s", q.JobID, src, line)
 			if src == "stderr" {
@@ -928,6 +932,18 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 			log.Printf("job %s: burning subtitles failed: %v", q.JobID, berr) // the video is still there, with its .srt next to it
 		}
 	}
+	// the real name: the one asked for, else the video's title; "name (2)" if that file is already there
+	if err == nil && !q.Playlist && len(files) > 0 && !j.isCanceled() {
+		want := name
+		if want == "" {
+			want = safeFileName(title)
+		}
+		if final, rerr := giveRealName(outDir, workName(q), want); rerr == nil && final != "" {
+			files[len(files)-1] = final
+		} else if rerr != nil {
+			log.Printf("job %s: renaming failed: %v", q.JobID, rerr)
+		}
+	}
 	finish(q, j, err, errLines, func() map[string]any {
 		out := map[string]any{"files": len(files)}
 		switch {
@@ -938,10 +954,86 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 		return out
 	}, func() {
-		if name != "" {
-			removePartials(outDir, name)
+		if q.Playlist {
+			if name != "" {
+				removePartials(outDir, name)
+			}
+			return
 		}
+		removePartials(outDir, workName(q))
 	})
+}
+
+// workName: the file name a single download uses while it runs (the same job keeps it, so a resumed
+// download continues its .part file)
+func workName(q *Req) string {
+	id := regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(q.JobID, "")
+	if len(id) > 12 {
+		id = id[:12]
+	}
+	if id == "" {
+		id = "job"
+	}
+	return "hudhud-" + id
+}
+
+// giveRealName renames every file of the job (the video, .srt subtitles…) from the work name to
+// `want`, or "want (2)"… when a file with that name is already in the folder. Returns the video's new path.
+func giveRealName(dir, work, want string) (string, error) {
+	if want == "" {
+		want = "video"
+	}
+	mine, _ := filepath.Glob(filepath.Join(dir, globEscape(work)+".*"))
+	if len(mine) == 0 {
+		return "", nil
+	}
+	taken := func(base string) bool {
+		for _, f := range mine {
+			if _, err := os.Stat(filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+	base := want
+	for n := 2; taken(base) && n < 1000; n++ {
+		base = fmt.Sprintf("%s (%d)", want, n)
+	}
+	video := ""
+	for _, f := range mine {
+		if strings.HasSuffix(f, ".part") || strings.HasSuffix(f, ".ytdl") {
+			continue
+		}
+		to := filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))
+		if err := os.Rename(f, to); err != nil {
+			return "", err
+		}
+		if !strings.HasSuffix(to, ".srt") && !strings.HasSuffix(to, ".vtt") && (video == "" || strings.Count(filepath.Base(to), ".") < strings.Count(filepath.Base(video), ".")) {
+			video = to
+		}
+	}
+	return video, nil
+}
+
+// safeFileName: a title as a file name that works on Windows, macOS and Linux
+func safeFileName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 32 || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	for len(s) > 150 { // bytes, cut on a character boundary
+		_, size := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-size]
+	}
+	s = strings.TrimRight(s, ". ")
+	switch strings.ToUpper(s) {
+	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "LPT1", "LPT2", "LPT3":
+		s += "_"
+	}
+	return s
 }
 
 func unsafeExt(lines []string) bool {
