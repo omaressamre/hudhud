@@ -30,6 +30,9 @@ if 'playlist-test' in url and '--yes-playlist' in a:
 out = a[a.index('-o')+1].replace('%(title).150B', 'Fake Page Title').replace('%(ext)s', 'mp4').replace('%%', '%')
 print('VSTITLE Fake Page Title', flush=True)
 steps = 60 if 'slow' in url else 8
+if os.path.exists(out) and '--convert-subs' not in a:  # like yt-dlp: the file is there → skip and say so
+    print('[download] ' + out + ' has already been downloaded', flush=True)
+    print('VSFILE ' + out, flush=True); sys.exit(0)
 part = out + '.part'  # like yt-dlp: a stopped download continues from its .part file
 start = int(open(part).read() or 0) if os.path.exists(part) else 0
 for i in range(start, steps+1):

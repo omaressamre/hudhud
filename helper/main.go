@@ -36,6 +36,7 @@ type Req struct {
 	Cmd       string   `json:"cmd"`
 	JobID     string   `json:"jobId"`
 	IDs       []string `json:"ids,omitempty"` // reorder: waiting jobs, first to start first
+	dupRetry  bool     // internal: already retried under a free name
 	URL       string   `json:"url"`
 	AudioURL  string   `json:"audioUrl"`
 	Referer   string   `json:"referer"`
@@ -845,8 +846,12 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		lastPct  = -1.0
 		part     = 1
 		lastItem = ""
+		had      string // yt-dlp found the file already there and skipped the download
 	)
 	pump(stdout, stderr, func(line, src string) {
+		if p := alreadyThere(line); p != "" {
+			had = p
+		}
 		switch {
 		case strings.HasPrefix(line, "VS "):
 			f := strings.Split(line[3:], "|")
@@ -896,6 +901,16 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 	})
 	err = cmd.Wait()
+	// The same video again (often in another quality): yt-dlp sees a file with that name, skips, and
+	// reports success. Save it next to the old one as "name (2)" instead.
+	if err == nil && had != "" && !q.Playlist && !q.dupRetry && !j.isCanceled() {
+		base := nextFreeBase(had)
+		log.Printf("job %s: %s exists, saving as %s", q.JobID, filepath.Base(had), base)
+		q2 := *q
+		q2.dupRetry = true
+		runYtdlp(&q2, j, filepath.Dir(had), base)
+		return
+	}
 	// Some servers (LinkedIn) send a plain video with a type like "video/iso.segment"; yt-dlp then
 	// refuses the odd extension for safety. A single direct link doesn't need yt-dlp: ffmpeg saves it.
 	if err != nil && !j.isCanceled() && !q.Playlist && unsafeExt(errLines) && tool("ffmpeg") != "" {
@@ -1152,6 +1167,30 @@ func burnSubs(q *Req, j *job, video string) error {
 		os.Remove(s) // drawn into the picture now
 	}
 	return nil
+}
+
+// alreadyThere: the path in yt-dlp's "already downloaded / exists, skipping" lines
+var alreadyRe = regexp.MustCompile(`^\[[^\]]+\] (?:Post-process file )?(.+?) (?:has already been downloaded|exists, skipping)`)
+
+func alreadyThere(line string) string {
+	if m := alreadyRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// nextFreeBase: "Title" → "Title (2)", "(3)"… — the first name no file in that folder starts with
+func nextFreeBase(existing string) string {
+	dir := filepath.Dir(existing)
+	base := strings.TrimSuffix(filepath.Base(existing), filepath.Ext(existing))
+	base = regexp.MustCompile(` \(\d+\)$`).ReplaceAllString(base, "")
+	for n := 2; n < 1000; n++ {
+		cand := fmt.Sprintf("%s (%d)", base, n)
+		if m, _ := filepath.Glob(filepath.Join(dir, globEscape(cand)+".*")); len(m) == 0 {
+			return cand
+		}
+	}
+	return base + " " + strconv.FormatInt(time.Now().Unix(), 10)
 }
 
 // globEscape: a file name used as a literal inside filepath.Glob

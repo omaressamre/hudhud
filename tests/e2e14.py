@@ -37,6 +37,21 @@ async def main():
             if j['state'] != 'in_progress': break
             await o.wait_for_timeout(500)
         print('  finished:', j['state']); fails += j['state'] != 'complete'
+        # 1b) the same video again (another quality): saved as "one (2)", not skipped
+        await o.evaluate("chrome.storage.local.set({jobs:[]})")
+        await o.evaluate("(it)=>chrome.runtime.sendMessage({type:'downloadPage', tabId: 0, url: it.url.replace('slow','fast'), baseName: 'one', height: 1080})", item(1))
+        for _ in range(30):
+            js = await jobs()
+            if js and js[0]['state'] != 'in_progress': break
+            await o.wait_for_timeout(400)
+        await o.evaluate("chrome.storage.local.set({jobs:[]})")
+        await o.evaluate("(it)=>chrome.runtime.sendMessage({type:'downloadPage', tabId: 0, url: it.url.replace('slow','fast'), baseName: 'one', height: 360})", item(1))
+        for _ in range(30):
+            js = await jobs()
+            if js and js[0]['state'] != 'in_progress': break
+            await o.wait_for_timeout(400)
+        names = sorted(os.path.basename(x) for x in glob.glob(f'{OUT}/**/one*.mp4', recursive=True))
+        print('  same name twice →', names, js[0].get('file', '').split('/')[-1]); fails += names != ['one (2).mp4', 'one (3).mp4', 'one.mp4'] or not js[0].get('file', '').endswith('one (3).mp4')
         # 2) the waiting line: 3 downloads with one slot; move the last one to the front
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         for n in (2, 3, 4):
