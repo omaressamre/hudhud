@@ -992,12 +992,13 @@ async function cancelJob({ jobId }) {
   const j = jobs.find((x) => x.jobId === jobId);
   if (!j) return;
   try {
-    if (j.engine === 'native') await nativeRequest('cancel', { jobId }, 8000);
+    if (j.engine === 'native' && j.state === 'paused') await nativeRequest('discard', { jobId, dir: j.dir || '' }, 8000);
+    else if (j.engine === 'native') await nativeRequest('cancel', { jobId }, 8000);
     else if (j.downloadId != null) await chrome.downloads.cancel(j.downloadId);
     else if (j.mode === 'hls') await chrome.runtime.sendMessage({ target: 'offscreen', type: 'hls-cancel', jobId });
   } catch (e) { console.warn('[Hudhud] cancel', e); }
   // Cancel always clears the entry, even when nothing was running any more (helper or browser restarted)
-  await updateJobs((list) => { const x = list.find((y) => y.jobId === jobId); if (x?.state === 'in_progress') finishJob(x, 'interrupted', { error: 'CANCELED' }); });
+  await updateJobs((list) => { const x = list.find((y) => y.jobId === jobId); if (x?.state === 'in_progress' || x?.state === 'paused') finishJob(x, 'interrupted', { error: 'CANCELED' }); });
 }
 
 /**
@@ -1098,7 +1099,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'pauseJob': reply(pauseJob(msg)); return true;
     case 'resumeJob': reply(resumeJob(msg)); return true;
     case 'reorderQueue': reply(reorderQueue(msg)); return true;
-    case 'removeJobs': reply(updateJobs((jobs) => jobs.filter((x) => !msg.jobIds.includes(x.jobId)))); return true;
+    case 'removeJobs': reply(updateJobs((jobs) => {
+      // after the undo window, unless it came back
+      for (const x of jobs) if (msg.jobIds.includes(x.jobId) && x.state === 'paused' && x.engine === 'native') setTimeout(async () => {
+        const { jobs: now = [] } = await chrome.storage.local.get('jobs');
+        if (!now.some((y) => y.jobId === x.jobId)) nativeRequest('discard', { jobId: x.jobId, dir: x.dir || '' }, 8000).catch(() => {});
+      }, 12_000);
+      return jobs.filter((x) => !msg.jobIds.includes(x.jobId));
+    })); return true;
     // undo in the popup: put removed jobs back where they were (newest first)
     case 'restoreJobs': reply(updateJobs((jobs) => [...jobs.filter((x) => !msg.jobs.some((r) => r.jobId === x.jobId)), ...msg.jobs].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)))); return true;
     case 'clearJobs': reply(updateJobs((jobs) => jobs.filter((x) => x.state === 'in_progress'))); return true;

@@ -824,7 +824,7 @@ async function renderJobs() {
 
 // drag a waiting download up or down the line
 let dragging = null;
-const canPause = (j) => j.engine === 'native' ? !j.merging : j.downloadId != null && j.mode !== 'hls';
+const canPause = (j) => j.engine === 'native' ? !j.merging && !j.burning : j.downloadId != null && j.mode !== 'hls';
 $('#jobs').addEventListener('dragstart', (e) => {
   const c = e.target.closest('.job.waiting'); if (!c) return;
   dragging = c; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';

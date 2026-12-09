@@ -37,7 +37,7 @@ type Req struct {
 	Cmd       string   `json:"cmd"`
 	JobID     string   `json:"jobId"`
 	IDs       []string `json:"ids,omitempty"` // reorder: waiting jobs, first to start first
-	dupRetry  bool     // internal: already retried under a free name
+	Dir       string   `json:"dir,omitempty"` // discard: the folder a paused job was writing to
 	URL       string   `json:"url"`
 	AudioURL  string   `json:"audioUrl"`
 	Referer   string   `json:"referer"`
@@ -66,10 +66,11 @@ type Req struct {
 }
 
 type job struct {
-	mu       sync.Mutex
-	cmd      *exec.Cmd
-	canceled bool
-	paused   bool // stopped on purpose: keep yt-dlp's .part files so the same request continues later
+	mu        sync.Mutex
+	cmd       *exec.Cmd
+	canceled  bool
+	paused    bool // stopped on purpose: keep yt-dlp's .part files so the same request continues later
+	finishing bool // download done, subtitles being drawn / file being named: a pause here would lose that work
 }
 
 func (j *job) isCanceled() bool { j.mu.Lock(); defer j.mu.Unlock(); return j.canceled }
@@ -312,6 +313,12 @@ func handle(q *Req) {
 		reply(q.ID, nil)
 	case "pause":
 		stopJob(q.JobID, true)
+		reply(q.ID, nil)
+	case "discard":
+		// a paused download that's being cancelled or removed: its half files go too
+		if q.Dir != "" && q.JobID != "" {
+			removePartials(q.Dir, workName(q))
+		}
 		reply(q.ID, nil)
 	case "reorder":
 		lim.reorder(q.IDs)
@@ -707,8 +714,7 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 	if rateRe.MatchString(q.RateLimit) {
 		args = append(args, "-r", q.RateLimit)
 	}
-	// اسم فاضي = yt-dlp يسمّي بعنوان الفيديو (من قايمة كليك يمين مثلاً)
-	esc := strings.ReplaceAll(name, "%", "%%")
+	esc := strings.ReplaceAll(name, "%", "%%") // a playlist folder name: % is yt-dlp's template sign
 	switch {
 	case q.Playlist && name == "":
 		args = append(args, "-o", filepath.Join(outDir, "%(playlist_title).100B", "%(playlist_index)03d - %(title).120B.%(ext)s"))
@@ -719,7 +725,6 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 		// (two downloads called "Facebook" can't collide, and an existing file is never overwritten)
 		args = append(args, "-o", filepath.Join(outDir, workName(q)+".%(ext)s"))
 	}
-	_ = esc
 	return append(args, "--", q.URL)
 }
 
@@ -849,12 +854,8 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		lastPct  = -1.0
 		part     = 1
 		lastItem = ""
-		had      string // yt-dlp found the file already there and skipped the download
 	)
 	pump(stdout, stderr, func(line, src string) {
-		if p := alreadyThere(line); p != "" {
-			had = p
-		}
 		switch {
 		case strings.HasPrefix(line, "VS "):
 			f := strings.Split(line[3:], "|")
@@ -905,26 +906,24 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 	})
 	err = cmd.Wait()
-	// The same video again (often in another quality): yt-dlp sees a file with that name, skips, and
-	// reports success. Save it next to the old one as "name (2)" instead.
-	if err == nil && had != "" && !q.Playlist && !q.dupRetry && !j.isCanceled() {
-		base := nextFreeBase(had)
-		log.Printf("job %s: %s exists, saving as %s", q.JobID, filepath.Base(had), base)
-		q2 := *q
-		q2.dupRetry = true
-		runYtdlp(&q2, j, filepath.Dir(had), base)
-		return
-	}
 	// Some servers (LinkedIn) send a plain video with a type like "video/iso.segment"; yt-dlp then
 	// refuses the odd extension for safety. A single direct link doesn't need yt-dlp: ffmpeg saves it.
 	if err != nil && !j.isCanceled() && !q.Playlist && unsafeExt(errLines) && tool("ffmpeg") != "" {
 		log.Printf("job %s: unusual extension from the server, saving with ffmpeg instead", q.JobID)
+		removePartials(outDir, workName(q))
+		if name == "" {
+			name = safeFileName(title)
+		}
 		if name == "" {
 			name = "video"
 		}
-		removePartials(outDir, name)
 		runMerge(q, j, outDir, name)
 		return
+	}
+	if err == nil && !q.Playlist {
+		j.mu.Lock()
+		j.finishing = true
+		j.mu.Unlock()
 	}
 	// subtitles drawn into the picture: one more ffmpeg pass over the finished video
 	if err == nil && q.SubMode == "burn" && q.Subs && !q.Playlist && q.AudioFormat == "" && !q.AudioOnly && len(files) > 0 && !j.isCanceled() {
@@ -938,7 +937,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		if want == "" {
 			want = safeFileName(title)
 		}
-		if final, rerr := giveRealName(outDir, workName(q), want); rerr == nil && final != "" {
+		if final, rerr := giveRealName(outDir, workName(q), want, files[len(files)-1]); rerr == nil && final != "" {
 			files[len(files)-1] = final
 		} else if rerr != nil {
 			log.Printf("job %s: renaming failed: %v", q.JobID, rerr)
@@ -979,7 +978,7 @@ func workName(q *Req) string {
 
 // giveRealName renames every file of the job (the video, .srt subtitles…) from the work name to
 // `want`, or "want (2)"… when a file with that name is already in the folder. Returns the video's new path.
-func giveRealName(dir, work, want string) (string, error) {
+func giveRealName(dir, work, want, reported string) (string, error) {
 	if want == "" {
 		want = "video"
 	}
@@ -1008,7 +1007,7 @@ func giveRealName(dir, work, want string) (string, error) {
 		if err := os.Rename(f, to); err != nil {
 			return "", err
 		}
-		if !strings.HasSuffix(to, ".srt") && !strings.HasSuffix(to, ".vtt") && (video == "" || strings.Count(filepath.Base(to), ".") < strings.Count(filepath.Base(video), ".")) {
+		if filepath.Base(f) == filepath.Base(reported) || (video == "" && !strings.HasSuffix(to, ".srt") && !strings.HasSuffix(to, ".vtt")) {
 			video = to
 		}
 	}
@@ -1028,7 +1027,7 @@ func safeFileName(s string) string {
 		_, size := utf8.DecodeLastRuneInString(s)
 		s = s[:len(s)-size]
 	}
-	s = strings.TrimRight(s, ". ")
+	s = strings.Trim(s, ". ") // no hidden ".name" files, and Windows drops trailing dots
 	switch strings.ToUpper(s) {
 	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "LPT1", "LPT2", "LPT3":
 		s += "_"
@@ -1206,7 +1205,7 @@ func burnSubs(q *Req, j *job, video string) error {
 	if len(subs) == 0 {
 		return errors.New("no subtitle file")
 	}
-	tmpSub := filepath.Join(dir, "hudhud-subs.srt")
+	tmpSub := filepath.Join(dir, workName(q)+"-subs.srt") // per job: two burns in one folder don't meet
 	data, err := os.ReadFile(subs[0])
 	if err != nil {
 		return err
@@ -1215,8 +1214,8 @@ func burnSubs(q *Req, j *job, video string) error {
 		return err
 	}
 	defer os.Remove(tmpSub)
-	tmpOut := filepath.Join(dir, "hudhud-burn.tmp.mp4")
-	cmd := exec.Command(ff, "-y", "-hide_banner", "-i", filepath.Base(video), "-vf", "subtitles=hudhud-subs.srt",
+	tmpOut := filepath.Join(dir, workName(q)+"-burn.mp4")
+	cmd := exec.Command(ff, "-y", "-hide_banner", "-i", filepath.Base(video), "-vf", "subtitles="+filepath.Base(tmpSub),
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy", "-movflags", "+faststart",
 		"-progress", "pipe:1", "-nostats", filepath.Base(tmpOut))
 	cmd.Dir = dir
@@ -1224,15 +1223,20 @@ func burnSubs(q *Req, j *job, video string) error {
 	if err != nil {
 		return err
 	}
+	var durMu sync.Mutex
 	var duration float64
 	go func() {
 		sc := bufio.NewScanner(stderr)
 		for sc.Scan() {
-			if m := durRe.FindStringSubmatch(sc.Text()); m != nil && duration == 0 {
+			if m := durRe.FindStringSubmatch(sc.Text()); m != nil {
 				h, _ := strconv.ParseFloat(m[1], 64)
 				mi, _ := strconv.ParseFloat(m[2], 64)
 				se, _ := strconv.ParseFloat(m[3], 64)
-				duration = h*3600 + mi*60 + se
+				durMu.Lock()
+				if duration == 0 {
+					duration = h*3600 + mi*60 + se
+				}
+				durMu.Unlock()
 			}
 		}
 	}()
@@ -1240,12 +1244,15 @@ func burnSubs(q *Req, j *job, video string) error {
 	last := time.Time{}
 	for sc.Scan() {
 		k, v, ok := strings.Cut(sc.Text(), "=")
-		if !ok || (k != "out_time_us" && k != "out_time_ms") || duration <= 0 || time.Since(last) < 400*time.Millisecond {
+		durMu.Lock()
+		d := duration
+		durMu.Unlock()
+		if !ok || (k != "out_time_us" && k != "out_time_ms") || d <= 0 || time.Since(last) < 400*time.Millisecond {
 			continue
 		}
 		us, _ := strconv.ParseFloat(v, 64)
 		last = time.Now()
-		event(q.JobID, "progress", map[string]any{"percent": min(99.0, us/1e6/duration*100), "stage": "burn", "speed": "", "eta": ""})
+		event(q.JobID, "progress", map[string]any{"percent": min(99.0, us/1e6/d*100), "stage": "burn", "speed": "", "eta": ""})
 	}
 	if err := cmd.Wait(); err != nil {
 		os.Remove(tmpOut)
@@ -1259,30 +1266,6 @@ func burnSubs(q *Req, j *job, video string) error {
 		os.Remove(s) // drawn into the picture now
 	}
 	return nil
-}
-
-// alreadyThere: the path in yt-dlp's "already downloaded / exists, skipping" lines
-var alreadyRe = regexp.MustCompile(`^\[[^\]]+\] (?:Post-process file )?(.+?) (?:has already been downloaded|exists, skipping)`)
-
-func alreadyThere(line string) string {
-	if m := alreadyRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-// nextFreeBase: "Title" → "Title (2)", "(3)"… — the first name no file in that folder starts with
-func nextFreeBase(existing string) string {
-	dir := filepath.Dir(existing)
-	base := strings.TrimSuffix(filepath.Base(existing), filepath.Ext(existing))
-	base = regexp.MustCompile(` \(\d+\)$`).ReplaceAllString(base, "")
-	for n := 2; n < 1000; n++ {
-		cand := fmt.Sprintf("%s (%d)", base, n)
-		if m, _ := filepath.Glob(filepath.Join(dir, globEscape(cand)+".*")); len(m) == 0 {
-			return cand
-		}
-	}
-	return base + " " + strconv.FormatInt(time.Now().Unix(), 10)
 }
 
 // globEscape: a file name used as a literal inside filepath.Glob
@@ -1398,6 +1381,10 @@ func stopJob(id string, pause bool) {
 		return
 	}
 	j.mu.Lock()
+	if pause && j.finishing {
+		j.mu.Unlock()
+		return // almost done: let it finish
+	}
 	j.canceled = true
 	j.paused = pause
 	cmd := j.cmd

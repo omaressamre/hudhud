@@ -204,10 +204,18 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **On main, not released yet (the user wants one release after his tests)**
 - YouTube: the probe starts as soon as the watch page loads in the active tab (`prefetchProbe`); the page card shows "Getting qualities…" and holds Download until the qualities arrive (max 12 s), so a download can't start in "best" by accident and CC shows in time.
-- Same video again (another quality, same name): yt-dlp used to skip ("has already been downloaded") and report Done. The helper now spots that line (`alreadyThere`) and re-runs once as "name (2)" (`nextFreeBase`, `dupRetry`). Tested in e2e14 + dup_test.go.
+- Same video again (another quality, same name): yt-dlp used to skip ("has already been downloaded") and report Done. Fixed by the job-only work names below (the old `alreadyThere`/`dupRetry` re-run was removed in the audit). Tested in e2e14.
 - Single downloads now run under a job-only name (`workName`: hudhud-<jobid>) and get their real name at the end (`giveRealName`: asked name or `safeFileName(title)`, "(2)"… if taken, .srt files follow). Fixes "[WinError 5] Access is denied … Facebook.temp.mp4 -> Facebook.mp4" (two "Facebook" downloads at once, or the old file open in a player) and silent overwrites. Playlists keep yt-dlp's names. Tests: name_test.go, e2e14 "same title at once".
 - The quality / CC dropdown (#menu) closes when the popup scrolls (it used to stay pinned in place over the wrong card).
 - Alt+Shift+V on a page with no detected video asks yt-dlp first (`probePage`) and only downloads if it finds one; otherwise "No video on this page".
+- Audit before release (Dec 9):
+  - Cancel on a **paused** helper download did nothing (the card stayed paused). Now it stops, and its `.part` files are removed (new helper command `discard`). Removing a paused card from the list also cleans them after the undo window. Test: e2e16.
+  - No Pause while subtitles are being burned or the file is being named (`finishing` in the helper, `!j.burning` in the popup): a pause there lost the finished work.
+  - Burned subtitles: temp files are per job (`<workName>-subs.srt`, `-burn.mp4`), so two burns in one folder don't overwrite each other; data race on the duration fixed (`go test -race` clean).
+  - The LinkedIn/unsafe-extension fallback now cleans this job's work files and names the result from the title.
+  - `giveRealName` picks the video by the path yt-dlp reported, not by counting dots.
+  - `safeFileName` trims leading dots (a title like ".video" made a hidden file).
+  - Tests: edge_test.go (odd titles: emoji, RTL marks, %, [], reserved names, 400-char titles), e2e16 (pause→cancel, odd title end to end).
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).
