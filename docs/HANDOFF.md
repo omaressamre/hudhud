@@ -217,6 +217,9 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
   - `safeFileName` trims leading dots (a title like ".video" made a hidden file).
   - Tests: edge_test.go (odd titles: emoji, RTL marks, %, [], reserved names, 400-char titles), e2e16 (pause→cancel, odd title end to end).
 
+**On main, not released yet**
+- X (and any HLS whose separate audio is raw .aac / fMP4): the browser engine failed with "The separate audio uses a format the browser can't handle; use the helper". Now it hands the job to the helper by itself, like the TikTok 403 case (`formatNeedsHelper` in `handOffToHelper`; the site is not added to refusedSites). Fixture /hls3 + tests/site/xaudio.html, test e2e17.
+
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).
 - Submit the Firefox add-on to the public AMO listing (needs screenshots, description and review).

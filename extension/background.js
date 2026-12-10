@@ -455,9 +455,11 @@ function rememberRefusal(...urls) {
 // is there, hand the job over once on its own instead of showing an error.
 function handOffToHelper(j) {
   if (j.state !== 'interrupted' || j.engine !== 'browser' || !j.req?.item || j.req.autoHelper || j.req.item.drm || j.req.item.live) return false;
-  if (!/^SERVER_(FORBIDDEN|UNAUTHORIZED|BAD_CONTENT)$|^NETWORK_INVALID_REQUEST$/.test(j.error || '')) return false;
+  const refused = /^SERVER_(FORBIDDEN|UNAUTHORIZED|BAD_CONTENT)$|^NETWORK_INVALID_REQUEST$/.test(j.error || '');
+  // the browser can't put this one together (e.g. X's separate audio in a format it can't read): the helper can
+  if (!refused && !j.formatNeedsHelper) return false;
   j.req.autoHelper = true;
-  rememberRefusal(j.url);
+  if (refused) rememberRefusal(j.url);
   const id = j.jobId;
   // after this jobs update is saved, or it would write the old list over the new job
   setTimeout(() => nativeInfo().catch(() => null).then((info) => info ? retryJob({ jobId: id, engine: 'native' }) : notify(j)).catch(() => notify(j)), 300);
@@ -844,7 +846,7 @@ async function onHlsMessage(m) {
     removeHeaderRule(m.jobId);
     return updateJobs((jobs) => {
       const j = jobs.find((x) => x.jobId === m.jobId);
-      if (j) finishJob(j, 'interrupted', { error: m.message, needHelper: m.code === 'need-helper' || m.code === 'live' });
+      if (j) finishJob(j, 'interrupted', { error: m.message, needHelper: m.code === 'need-helper' || m.code === 'live', formatNeedsHelper: m.code === 'need-helper' });
     });
   }
   if (m.type === 'hls-ready') {

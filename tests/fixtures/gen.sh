@@ -114,6 +114,12 @@ ff $(V 1280x720) -frames:v 1 "$OUT/thumbs/og.jpg"
 ff $(V) $(A) -t 6 "${X264[@]}" -b:v 1500k -c:a aac -movflags +faststart "$OUT/thumbs/direct.mp4"
 ff $(V) $(A) -t 6 "${X264[@]}" -b:v 1500k -c:a aac "$OUT/thumbs/moovend.mp4"
 
+# /hls3: X-style HLS, video in TS plus a separate audio playlist of raw .aac segments (the browser can't join these)
+mkdir -p "$OUT/hls3"
+printf '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="audio",DEFAULT=YES,URI="audio.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,AUDIO="a"\n../hls/360.m3u8\n' > "$OUT/hls3/master.m3u8"
+printf '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\na0.aac\n#EXT-X-ENDLIST\n' > "$OUT/hls3/audio.m3u8"
+head -c 4096 /dev/urandom > "$OUT/hls3/a0.aac"
+
 # remux set for tests/test.mjs (t1: 250 video frames, AAC 48 kHz, 640 wide)
 rm -rf "$REMUX/t1"; mkdir -p "$REMUX/t1"
 cp "$OUT"/rx/t1/*.ts "$OUT/rx/t1/index.m3u8" "$REMUX/t1/"
