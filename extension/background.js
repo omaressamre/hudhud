@@ -1208,6 +1208,7 @@ async function openFolder() {
 }
 
 // ───────────── الرسائل ─────────────
+const TEST_BRIDGE = chrome.runtime.getManifest().hudhud_test_bridge === true;
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const reply = (p) => Promise.resolve()
     .then(() => p)
@@ -1217,7 +1218,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // Only Hudhud's own pages (popup, options, the HLS worker) may ask for anything. Our content
   // script runs inside every website, so what it sends is treated like the website's own words:
   // it may only report the videos it sees and the page's colour scheme, for its own tab.
-  const own = typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+  const own = (typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL('')))
+    // the Firefox test talks through a content script on its local test server; only a test build
+    // (its manifest gets this key, never the shipped one) lets that through
+    || (TEST_BRIDGE && /^http:\/\/127\.0\.0\.1:\d+\//.test(sender.url || ''));
   if (!own) {
     if (msg.type === 'elements' && sender.tab) addElementUrls(sender.tab.id, Array.isArray(msg.urls) ? msg.urls.filter((u) => typeof u === 'string' && /^https?:/i.test(u)).slice(0, 200) : []);
     else if (msg.type === 'scheme') setScheme(!!msg.dark);

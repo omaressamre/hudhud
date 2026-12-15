@@ -50,6 +50,9 @@ assert.equal(Array.from(buildBaseName({ title: 'ا'.repeat(100) }, { maxLength: 
 assert.equal(buildBaseName({ title: '' }, {}, null), 'video');
 console.log('detect + naming tests passed');
 
+// ── the shipped manifest never opens the test bridge (only tests/firefox_e2e.py adds it to a copy)
+assert.equal(JSON.parse(fs.readFileSync(HERE + '../extension/manifest.json', 'utf8')).hudhud_test_bridge, undefined, 'test bridge in the shipped manifest');
+
 // ── string tables: a key written twice silently drops the first one
 for (const f of ['../scripts/strings.mjs', ...['es', 'fr', 'pt_BR', 'tr'].map((l) => `../scripts/i18n/${l}.mjs`)]) {
   const seen = new Set();

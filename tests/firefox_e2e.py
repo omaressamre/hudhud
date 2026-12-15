@@ -35,6 +35,7 @@ window.addEventListener('message', async (e) => {
 ''')
 m = json.load(open(f'{EXT}/manifest.json'))
 m['content_scripts'].append({'matches': ['http://127.0.0.1/*'], 'js': ['test-bridge.js'], 'run_at': 'document_start'})
+m['hudhud_test_bridge'] = True  # the background accepts this test page's messages only in a test build
 json.dump(m, open(f'{EXT}/manifest.json', 'w'), indent=2)
 
 nm = os.path.expanduser('~/.mozilla/native-messaging-hosts'); os.makedirs(nm, exist_ok=True)
