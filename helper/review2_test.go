@@ -32,9 +32,9 @@ func TestClaimWork(t *testing.T) {
 		t.Fatal("this helper can't own its own job")
 	}
 	owner := filepath.Join(workDir(q, out), ".owner")
-	// another helper that's still running owns it (pid 1 is always alive)
-	os.WriteFile(owner, []byte("1"), 0o644)
-	if os.Getpid() != 1 && (claimWork(q, out) || !ownedElsewhere(q, out)) {
+	// another helper that's still running owns it (stand-in: the test runner that started this test)
+	os.WriteFile(owner, []byte(strconv.Itoa(os.Getppid())), 0o644)
+	if claimWork(q, out) || !ownedElsewhere(q, out) {
 		t.Fatal("took a job another running helper owns")
 	}
 	discardWork(out, q)
