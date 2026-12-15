@@ -17,7 +17,8 @@ if '-J' in a and '--yes-playlist' in a and 'list=' in url:
 if '-J' in a:
     if 'slowprobe' in url: time.sleep(3)
     print(json.dumps({'title': 'Fake Page Title', 'thumbnail': 'https://example.invalid/t.jpg', 'duration': 125.0, 'extractor_key': 'Generic',
-      'formats': [{'height': 360, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize': 9000000}, {'height': 1080, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize_approx': 52000000}, {'height': None, 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'filesize': 2000000}],
+      'formats': [{'height': 360, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize': 9000000}, {'height': 1080, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize_approx': 52000000}, {'height': None, 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'filesize': 2000000},
+        {'format_note': 'storyboard', 'vcodec': 'none', 'acodec': 'none', 'ext': 'mhtml', 'width': 160, 'height': 90, 'rows': 5, 'columns': 5, 'fragments': [{'url': 'https://example.invalid/sb/M0.jpg', 'duration': 100}, {'url': 'https://example.invalid/sb/M1.jpg', 'duration': 25}]}],
       'subtitles': {'ar': [{}], 'en': [{}], 'live_chat': [{}]}, 'automatic_captions': {'en-orig': [{}], 'ja-orig': [{}], 'fr': [{}], 'de': [{}]}})); sys.exit(0)
 if 'playlist-test' in url and '--yes-playlist' in a:
     tpl = a[a.index('-o')+1]
@@ -30,6 +31,15 @@ if 'playlist-test' in url and '--yes-playlist' in a:
 out = a[a.index('-o')+1].replace('%(title).150B', 'Fake Page Title').replace('%(ext)s', 'mp4').replace('%%', '%')
 print('VSTITLE Fake Page Title', flush=True)
 steps = 60 if 'slow' in url else 8
+if '--download-sections' in a:  # a clip: yt-dlp hands it to ffmpeg, which rewrites a time= line with \r
+    a0, b0 = map(float, a[a.index('--download-sections')+1].lstrip('*').split('-'))
+    n = 10
+    for i in range(n+1):
+        sys.stderr.write('frame=%d fps=30 size=%dKiB time=00:00:%05.2f bitrate=900kbits/s speed=2x\r' % (i*30, i*100, (b0-a0)*i/n)); sys.stderr.flush(); time.sleep(0.12)
+    sys.stderr.write('\n')
+    open(out, 'wb').write(b'clip')
+    print('ARGS ' + ' '.join(a), file=sys.stderr, flush=True)
+    print('VSFILE ' + out, flush=True); sys.exit(0)
 if os.path.exists(out) and '--convert-subs' not in a:  # like yt-dlp: the file is there → skip and say so
     print('[download] ' + out + ' has already been downloaded', flush=True)
     print('VSFILE ' + out, flush=True); sys.exit(0)

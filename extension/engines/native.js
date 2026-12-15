@@ -156,7 +156,7 @@ export const nativeEngine = {
     return !item.drm;
   },
 
-  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '' }) {
+  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '', clip = null }) {
     const common = {
       jobId,
       referer: pageUrl && pageUrl !== item.url ? pageUrl : '',
@@ -188,6 +188,7 @@ export const nativeEngine = {
         embedMeta: !!settings.embedMeta,
         embedThumb: !!settings.embedThumb,
         rateLimit: settings.rateLimit || '',
+        ...(clip && !playlist ? { clipStart: clip.start, clipEnd: clip.end, clipFast: !!settings.clipFast } : {}),
       };
     }
     activeJobs.add(jobId);

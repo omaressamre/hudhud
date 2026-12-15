@@ -120,6 +120,9 @@ printf '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="audio",DEFAULT=YES,U
 printf '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\na0.aac\n#EXT-X-ENDLIST\n' > "$OUT/hls3/audio.m3u8"
 head -c 4096 /dev/urandom > "$OUT/hls3/a0.aac"
 
+# /v125.mp4: a 125 s video (the fake yt-dlp's length) for the clip preview test
+ffmpeg -v error -y -f lavfi -i "color=c=0x2D1E3E:s=160x90:r=5" -t 125 -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$OUT/v125.mp4"
+
 # remux set for tests/test.mjs (t1: 250 video frames, AAC 48 kHz, 640 wide)
 rm -rf "$REMUX/t1"; mkdir -p "$REMUX/t1"
 cp "$OUT"/rx/t1/*.ts "$OUT/rx/t1/index.m3u8" "$REMUX/t1/"

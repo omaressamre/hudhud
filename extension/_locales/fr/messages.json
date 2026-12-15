@@ -251,6 +251,72 @@
   "jobBurning": {
     "message": "Ajout des sous-titres à la vidéo"
   },
+  "trimClip": {
+    "message": "Couper un extrait"
+  },
+  "trimWhole": {
+    "message": "Vidéo entière"
+  },
+  "trimStart": {
+    "message": "Début"
+  },
+  "trimEnd": {
+    "message": "Fin"
+  },
+  "trimMarkStart": {
+    "message": "Commencer ici"
+  },
+  "trimMarkEnd": {
+    "message": "Finir ici"
+  },
+  "trimFromNow": {
+    "message": "Depuis la position de la vidéo :"
+  },
+  "trimSecs": {
+    "message": "$1 s"
+  },
+  "trimMins": {
+    "message": "$1 min"
+  },
+  "trimNow": {
+    "message": "maintenant"
+  },
+  "trimPlay": {
+    "message": "Lire l’extrait"
+  },
+  "trimPlayStart": {
+    "message": "Le début"
+  },
+  "trimPlayEnd": {
+    "message": "La fin"
+  },
+  "trimNoPreview": {
+    "message": "L’aperçu n’est pas disponible sur ce site"
+  },
+  "trimSummary": {
+    "message": "Extrait $1"
+  },
+  "trimLess": {
+    "message": "Une seconde plus tôt"
+  },
+  "trimMore": {
+    "message": "Une seconde plus tard"
+  },
+  "downloadClip": {
+    "message": "Télécharger l’extrait"
+  },
+  "jobClipping": {
+    "message": "Découpage"
+  },
+  "clipBadge": {
+    "message": "Extrait $1"
+  },
+  "optClipFast": {
+    "message": "Découpe rapide des extraits"
+  },
+  "optClipFastDesc": {
+    "message": "Sans réencodage, mais l’extrait peut commencer quelques secondes plus tôt"
+  },
   "cmdDownload": {
     "message": "Télécharger la vidéo de cette page"
   },

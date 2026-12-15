@@ -251,6 +251,72 @@
   "jobBurning": {
     "message": "Añadiendo subtítulos al video"
   },
+  "trimClip": {
+    "message": "Recortar un fragmento"
+  },
+  "trimWhole": {
+    "message": "Video completo"
+  },
+  "trimStart": {
+    "message": "Inicio"
+  },
+  "trimEnd": {
+    "message": "Fin"
+  },
+  "trimMarkStart": {
+    "message": "Empezar aquí"
+  },
+  "trimMarkEnd": {
+    "message": "Terminar aquí"
+  },
+  "trimFromNow": {
+    "message": "Desde donde va el video:"
+  },
+  "trimSecs": {
+    "message": "$1 s"
+  },
+  "trimMins": {
+    "message": "$1 min"
+  },
+  "trimNow": {
+    "message": "ahora"
+  },
+  "trimPlay": {
+    "message": "Ver el fragmento"
+  },
+  "trimPlayStart": {
+    "message": "El inicio"
+  },
+  "trimPlayEnd": {
+    "message": "El final"
+  },
+  "trimNoPreview": {
+    "message": "La vista previa no está disponible en este sitio"
+  },
+  "trimSummary": {
+    "message": "Fragmento $1"
+  },
+  "trimLess": {
+    "message": "Un segundo antes"
+  },
+  "trimMore": {
+    "message": "Un segundo después"
+  },
+  "downloadClip": {
+    "message": "Descargar fragmento"
+  },
+  "jobClipping": {
+    "message": "Recortando"
+  },
+  "clipBadge": {
+    "message": "Fragmento $1"
+  },
+  "optClipFast": {
+    "message": "Recorte rápido de fragmentos"
+  },
+  "optClipFastDesc": {
+    "message": "Sin recodificar, pero el fragmento puede empezar unos segundos antes"
+  },
   "cmdDownload": {
     "message": "Descargar el video de esta página"
   },

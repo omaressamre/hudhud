@@ -22,6 +22,7 @@ const P = {
   flag: '<path d="M5 21V4h11l-2 4 2 4H5" stroke-width="2"/>',
   music: '<path d="M9 18V5l11-2v13" stroke-width="2.2"/><circle cx="6" cy="18" r="3" stroke-width="2.2"/><circle cx="17" cy="16" r="3" stroke-width="2.2"/>',
   plus: '<path d="M12 5v14M5 12h14" stroke-width="2.6"/>',
+  scissors: '<circle cx="6" cy="6" r="3" stroke-width="2.2"/><circle cx="6" cy="18" r="3" stroke-width="2.2"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12" stroke-width="2.2"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>',
   refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" stroke-width="2.2"/>',
   win: '<path d="M3 5l8-1v7.5H3zM13 3.8l8-1v8.7h-8zM3 12.5h8V20l-8-1zM13 12.5h8v8.7l-8-1z" fill="currentColor" stroke="none"/>',

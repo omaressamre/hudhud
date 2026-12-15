@@ -251,6 +251,72 @@
   "jobBurning": {
     "message": "Videoya altyazı ekleniyor"
   },
+  "trimClip": {
+    "message": "Klip kes"
+  },
+  "trimWhole": {
+    "message": "Tüm video"
+  },
+  "trimStart": {
+    "message": "Başlangıç"
+  },
+  "trimEnd": {
+    "message": "Bitiş"
+  },
+  "trimMarkStart": {
+    "message": "Buradan başla"
+  },
+  "trimMarkEnd": {
+    "message": "Burada bitir"
+  },
+  "trimFromNow": {
+    "message": "Videonun olduğu yerden:"
+  },
+  "trimSecs": {
+    "message": "$1 sn"
+  },
+  "trimMins": {
+    "message": "$1 dk"
+  },
+  "trimNow": {
+    "message": "şimdi"
+  },
+  "trimPlay": {
+    "message": "Klibi oynat"
+  },
+  "trimPlayStart": {
+    "message": "Başını"
+  },
+  "trimPlayEnd": {
+    "message": "Sonunu"
+  },
+  "trimNoPreview": {
+    "message": "Bu sitede önizleme yok"
+  },
+  "trimSummary": {
+    "message": "Klip $1"
+  },
+  "trimLess": {
+    "message": "Bir saniye önce"
+  },
+  "trimMore": {
+    "message": "Bir saniye sonra"
+  },
+  "downloadClip": {
+    "message": "Klibi indir"
+  },
+  "jobClipping": {
+    "message": "Kesiliyor"
+  },
+  "clipBadge": {
+    "message": "Klip $1"
+  },
+  "optClipFast": {
+    "message": "Hızlı klip kesme"
+  },
+  "optClipFastDesc": {
+    "message": "Yeniden kodlama yok, ama klip seçtiğin andan birkaç saniye önce başlayabilir"
+  },
   "cmdDownload": {
     "message": "Bu sayfanın videosunu indir"
   },

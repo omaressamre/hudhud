@@ -55,7 +55,32 @@
   }
 
   if (window.top === window) {
+    // the page's main video (the biggest one that has a length), for the clip preview in the popup
+    const mainVideo = () => {
+      let best = null, area = 0;
+      for (const v of document.querySelectorAll('video')) {
+        const r = v.getBoundingClientRect(), a = r.width * r.height;
+        if (v.duration > 0 && a > area) { best = v; area = a; }
+      }
+      return best;
+    };
+    let stopAt = null;
+    const videoCmd = (m) => {
+      if (window !== window.top) return null;
+      const v = mainVideo();
+      if (!v) return { ok: false };
+      if (m.op === 'seek') { stopAt = null; v.currentTime = Math.max(0, m.t); if (m.pause) v.pause(); }
+      if (m.op === 'play') {
+        stopAt = m.to;
+        v.currentTime = Math.max(0, m.from);
+        v.play()?.catch?.(() => {});
+        const tick = () => { if (stopAt == null) return v.removeEventListener('timeupdate', tick); if (v.currentTime >= stopAt) { v.pause(); stopAt = null; v.removeEventListener('timeupdate', tick); } };
+        v.addEventListener('timeupdate', tick);
+      }
+      return { ok: true, t: v.currentTime, d: v.duration, paused: v.paused };
+    };
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg?.type === 'video') { sendResponse(videoCmd(msg)); return; }
       if (msg?.type === 'meta') {
         let selector = '';
         if (msg.selector) {

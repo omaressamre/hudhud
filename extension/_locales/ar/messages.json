@@ -269,6 +269,72 @@
   "jobBurning": {
     "message": "بيكتب الترجمة على الفيديو"
   },
+  "trimClip": {
+    "message": "قص مقطع"
+  },
+  "trimWhole": {
+    "message": "الفيديو كله"
+  },
+  "trimStart": {
+    "message": "البداية"
+  },
+  "trimEnd": {
+    "message": "النهاية"
+  },
+  "trimMarkStart": {
+    "message": "ابدأ من هنا"
+  },
+  "trimMarkEnd": {
+    "message": "لحد هنا"
+  },
+  "trimFromNow": {
+    "message": "من مكان الفيديو:"
+  },
+  "trimSecs": {
+    "message": "$1 ث"
+  },
+  "trimMins": {
+    "message": "$1 د"
+  },
+  "trimNow": {
+    "message": "دلوقتي"
+  },
+  "trimPlay": {
+    "message": "شوف المقطع"
+  },
+  "trimPlayStart": {
+    "message": "أوله"
+  },
+  "trimPlayEnd": {
+    "message": "آخره"
+  },
+  "trimNoPreview": {
+    "message": "البريفيو مش متاح في الموقع ده"
+  },
+  "trimSummary": {
+    "message": "مقطع $1"
+  },
+  "trimLess": {
+    "message": "ثانية أقل"
+  },
+  "trimMore": {
+    "message": "ثانية أكتر"
+  },
+  "downloadClip": {
+    "message": "حمّل المقطع"
+  },
+  "jobClipping": {
+    "message": "بيقص"
+  },
+  "clipBadge": {
+    "message": "مقطع $1"
+  },
+  "optClipFast": {
+    "message": "قص سريع للمقاطع"
+  },
+  "optClipFastDesc": {
+    "message": "من غير إعادة ترميز، بس ممكن المقطع يبدأ قبل الوقت اللي اخترته بكام ثانية"
+  },
   "cmdDownload": {
     "message": "حمّل فيديو الصفحة دي"
   },

@@ -251,6 +251,72 @@
   "jobBurning": {
     "message": "Adicionando legendas ao vídeo"
   },
+  "trimClip": {
+    "message": "Recortar um trecho"
+  },
+  "trimWhole": {
+    "message": "Vídeo inteiro"
+  },
+  "trimStart": {
+    "message": "Início"
+  },
+  "trimEnd": {
+    "message": "Fim"
+  },
+  "trimMarkStart": {
+    "message": "Começar aqui"
+  },
+  "trimMarkEnd": {
+    "message": "Terminar aqui"
+  },
+  "trimFromNow": {
+    "message": "De onde o vídeo está:"
+  },
+  "trimSecs": {
+    "message": "$1 s"
+  },
+  "trimMins": {
+    "message": "$1 min"
+  },
+  "trimNow": {
+    "message": "agora"
+  },
+  "trimPlay": {
+    "message": "Ver o trecho"
+  },
+  "trimPlayStart": {
+    "message": "O início"
+  },
+  "trimPlayEnd": {
+    "message": "O fim"
+  },
+  "trimNoPreview": {
+    "message": "A prévia não está disponível neste site"
+  },
+  "trimSummary": {
+    "message": "Trecho $1"
+  },
+  "trimLess": {
+    "message": "Um segundo antes"
+  },
+  "trimMore": {
+    "message": "Um segundo depois"
+  },
+  "downloadClip": {
+    "message": "Baixar trecho"
+  },
+  "jobClipping": {
+    "message": "Recortando"
+  },
+  "clipBadge": {
+    "message": "Trecho $1"
+  },
+  "optClipFast": {
+    "message": "Recorte rápido de trechos"
+  },
+  "optClipFastDesc": {
+    "message": "Sem recodificar, mas o trecho pode começar alguns segundos antes"
+  },
   "cmdDownload": {
     "message": "Baixar o vídeo desta página"
   },

@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   subLangs: 'ar,en',
   embedMeta: true,
   embedThumb: false,
+  clipFast: false,
   rateLimit: '',
   maxConcurrent: 3,
   autoUpdate: true,

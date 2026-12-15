@@ -219,6 +219,7 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
 
 **On main, not released yet**
 - X (and any HLS whose separate audio is raw .aac / fMP4): the browser engine failed with "The separate audio uses a format the browser can't handle; use the helper". Now it hands the job to the helper by itself, like the TikTok 403 case (`formatNeedsHelper` in `handOffToHelper`; the site is not added to refusedSites). Fixture /hls3 + tests/site/xaudio.html, test e2e17.
+- Clips (trim): scissors button on the page card (helper only, not live/playlists) opens a panel: filmstrip from YouTube storyboards (`filmstrip()` in the probe, 10 tiles), two handles, start/end fields with −/+, “Start here / End here” and 15s/30s/1min from the page video's current time, and a preview that plays the clip (or its first/last 2 s) on the page's own `<video>` (content.js `videoCmd`, top frame only; says "preview isn't available" otherwise). Helper: `clipStart/clipEnd` → `--download-sections *a-b` + `--force-keyframes-at-cuts` (setting "Fast clip cutting" = `clipFast` skips it), progress from ffmpeg `time=` lines (lines now split on \r too), name "Title (1.20 - 1.50).mp4" (no ":" for Windows). Clips skip subtitles (they'd keep the full video's timing) and can't be paused. Tests: clip_test.go, e2e18.
 
 **Later / optional**
 - InstaPay QR code next to the button (for desktop visitors).

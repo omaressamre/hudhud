@@ -364,6 +364,7 @@ async function probeItem({ tabId, itemId: id }) {
     x.variants = (data.heights || []).map((h) => ({ height: h, label: `${h}p`, size: data.sizes?.[h] || null }));
     x.audioSizes = data.audioSizes || null;
     x.subs = data.subs || [];
+    x.filmstrip = data.filmstrip || null;
     x.duration = data.duration || x.duration;
     x.hasAudio = data.hasAudio;
     x.live = data.live;
@@ -605,7 +606,9 @@ async function contextDownload(info, tab) {
 }
 
 // ───────────── التحميل ─────────────
-async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '' }) {
+async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null }) {
+  if (clip && !(clip.end > clip.start && clip.start >= 0)) clip = null;
+  if (clip) engineId = 'native'; // only the helper cuts
   const settings = await getSettings();
   await i18nReady;
   if (item.drm) throw new Error(t('drmBlocked'));
@@ -641,7 +644,8 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
     quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : (item.variants?.[variant]?.label || ''),
-    req: { tabId, item, baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode },
+    req: { tabId, item, baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip },
+    clip: clip && !playlist ? clip : undefined,
     noAudio: false,
     state: 'in_progress', percent: 0, startedAt: Date.now(),
   };
@@ -649,7 +653,7 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
-    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode });
+    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip });
     if (res.queued) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.queued = true; });
     if (res.downloadId != null) {
       const [d] = await chrome.downloads.search({ id: res.downloadId });
@@ -735,20 +739,20 @@ async function probePage({ tabId }) {
         id: key, kind: 'page', site: r.extractor || new URL(url).hostname.replace(/^www\./, ''), url, pageUrl: url, ext: 'mp4', detectedAt: Date.now(),
         title: r.isPlaylist ? (r.playlistTitle || r.title || '') : (r.title || ''), thumb: /^https:/.test(r.thumbnail || '') ? r.thumbnail : null, thumbTried: true,
         duration: r.duration, live: r.live, hasAudio: r.hasAudio, isPlaylist: !!r.isPlaylist, playlistCount: r.playlistCount || 0,
-        variants: (r.heights || []).map((h) => ({ height: h, label: `${h}p`, size: r.sizes?.[h] || null })), audioSizes: r.audioSizes || null, subs: r.subs || [], probed: true, probedTitle: true, channel: r.uploader || r.channel || '',
+        variants: (r.heights || []).map((h) => ({ height: h, label: `${h}p`, size: r.sizes?.[h] || null })), audioSizes: r.audioSizes || null, subs: r.subs || [], filmstrip: r.filmstrip || null, probed: true, probedTitle: true, channel: r.uploader || r.channel || '',
       };
     });
   }
   return { ...r, suggestedName, pageUrl: url };
 }
 
-async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl, subLang = '', subMode = '' }) {
+async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl, subLang = '', subMode = '', clip = null }) {
   const url = forcedUrl || await tabUrl(tabId);
   await i18nReady;
   // the title to show in the list until yt-dlp reports it: from the popup, or from an earlier probe of this URL
   const known = title || probeCache.get(url)?.data?.title || '';
   const item = { kind: 'page', url, title: known, variants: [{ height, label: height ? height + 'p' : t('bestQuality') }] };
-  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode });
+  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode, clip });
 }
 
 // أحداث البرنامج المساعد → سجل التحميلات
@@ -759,7 +763,7 @@ onNativeEvent((m) => updateJobs((jobs) => {
     case 'queued': j.queued = true; break;
     case 'started': j.dir = m.dir; j.queued = false; break;
     case 'progress':
-      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn' });
+      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip' });
       break;
     case 'title':
       // yt-dlp names the file after the video: show that name while it downloads (not for playlists)

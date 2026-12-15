@@ -269,6 +269,72 @@
   "jobBurning": {
     "message": "Adding subtitles to the video"
   },
+  "trimClip": {
+    "message": "Trim a clip"
+  },
+  "trimWhole": {
+    "message": "Whole video"
+  },
+  "trimStart": {
+    "message": "Start"
+  },
+  "trimEnd": {
+    "message": "End"
+  },
+  "trimMarkStart": {
+    "message": "Start here"
+  },
+  "trimMarkEnd": {
+    "message": "End here"
+  },
+  "trimFromNow": {
+    "message": "From where the video is:"
+  },
+  "trimSecs": {
+    "message": "$1s"
+  },
+  "trimMins": {
+    "message": "$1 min"
+  },
+  "trimNow": {
+    "message": "now"
+  },
+  "trimPlay": {
+    "message": "Play the clip"
+  },
+  "trimPlayStart": {
+    "message": "Its start"
+  },
+  "trimPlayEnd": {
+    "message": "Its end"
+  },
+  "trimNoPreview": {
+    "message": "Preview isn’t available on this site"
+  },
+  "trimSummary": {
+    "message": "Clip $1"
+  },
+  "trimLess": {
+    "message": "One second earlier"
+  },
+  "trimMore": {
+    "message": "One second later"
+  },
+  "downloadClip": {
+    "message": "Download clip"
+  },
+  "jobClipping": {
+    "message": "Cutting"
+  },
+  "clipBadge": {
+    "message": "Clip $1"
+  },
+  "optClipFast": {
+    "message": "Fast clip cutting"
+  },
+  "optClipFastDesc": {
+    "message": "No re-encoding, but the clip may start a few seconds before the time you picked"
+  },
   "cmdDownload": {
     "message": "Download this page’s video"
   },

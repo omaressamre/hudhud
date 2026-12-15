@@ -9,7 +9,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
         if u.path == '/watch' or u.path.startswith('/shorts/'):
             vid = q.get('v', [u.path.split('/')[-1]])[0]
-            html = f'<!doctype html><html><head><meta charset="utf-8"><title>Video {vid} - YouTube</title></head><body><h1>{vid}</h1></body></html>'.encode()
+            html = f'<!doctype html><html><head><meta charset="utf-8"><title>Video {vid} - YouTube</title></head><body><h1>{vid}</h1>{'<video src="/v125.mp4" muted playsinline width="640" height="360"></video>' if 'withvideo' in vid else ''}</body></html>'.encode()
             self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length', str(len(html))); self.end_headers(); self.wfile.write(html); return
         if 'needref' in q and not self.headers.get('Referer'):  # like TikTok: only the page's own player may load it
             body = b'<html><body>Forbidden</body></html>'

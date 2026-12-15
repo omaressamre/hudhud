@@ -50,14 +50,17 @@ type Req struct {
 	Cookies   string   `json:"cookies"`
 	File      string   `json:"file"`
 
-	Playlist    bool   `json:"playlist"`
-	Subs        bool   `json:"subs"`
-	SubLangs    string `json:"subLangs"`
-	SubMode     string `json:"subMode"`     // "" or embed: a track inside the video · srt: a file next to it · burn: drawn into the picture
-	AudioFormat string `json:"audioFormat"` // "" | mp3 | m4a
-	EmbedMeta   bool   `json:"embedMeta"`
-	EmbedThumb  bool   `json:"embedThumb"`
-	RateLimit   string `json:"rateLimit"`
+	Playlist    bool    `json:"playlist"`
+	Subs        bool    `json:"subs"`
+	SubLangs    string  `json:"subLangs"`
+	SubMode     string  `json:"subMode"`     // "" or embed: a track inside the video · srt: a file next to it · burn: drawn into the picture
+	AudioFormat string  `json:"audioFormat"` // "" | mp3 | m4a
+	EmbedMeta   bool    `json:"embedMeta"`
+	EmbedThumb  bool    `json:"embedThumb"`
+	RateLimit   string  `json:"rateLimit"`
+	ClipStart   float64 `json:"clipStart"` // a part of the video only, in seconds (ClipEnd > ClipStart)
+	ClipEnd     float64 `json:"clipEnd"`
+	ClipFast    bool    `json:"clipFast"` // cut at the nearest keyframes (no re-encode; may start a few seconds early)
 
 	MaxConcurrent int    `json:"maxConcurrent"`
 	HelperOnly    bool   `json:"helperOnly"` // selfUpdate: replace only the helper (Firefox updates the extension itself)
@@ -693,7 +696,14 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 	default:
 		args = append(args, "--merge-output-format", "mp4", "-S", "res,ext:mp4:m4a")
 	}
-	if q.Subs && !audio {
+	if c := q.clip(); c > 0 {
+		args = append(args, "--download-sections", fmt.Sprintf("*%s-%s", secs(q.ClipStart), secs(q.ClipEnd)))
+		if !q.ClipFast {
+			args = append(args, "--force-keyframes-at-cuts")
+		}
+	}
+	// subtitles of a clip would keep the full video's timing: none for clips
+	if q.Subs && !audio && q.clip() == 0 {
 		langs := q.SubLangs
 		if strings.TrimSpace(langs) == "" {
 			langs = "ar,en"
@@ -727,6 +737,33 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 	}
 	return append(args, "--", q.URL)
 }
+
+// clip: the length of the part asked for, or 0 for the whole video
+func (q *Req) clip() float64 {
+	if q.Playlist || q.ClipEnd <= q.ClipStart || q.ClipStart < 0 {
+		return 0
+	}
+	return q.ClipEnd - q.ClipStart
+}
+
+func secs(f float64) string { return strconv.FormatFloat(f, 'f', 2, 64) }
+
+// clipLabel: " (1.20 - 1.50)" for the file name (no ":" — Windows doesn't allow it)
+func clipLabel(q *Req) string {
+	if q.clip() == 0 {
+		return ""
+	}
+	t := func(f float64) string {
+		n := int(f)
+		if n >= 3600 {
+			return fmt.Sprintf("%d.%02d.%02d", n/3600, n/60%60, n%60)
+		}
+		return fmt.Sprintf("%d.%02d", n/60, n%60)
+	}
+	return " (" + t(q.ClipStart) + " - " + t(q.ClipEnd) + ")"
+}
+
+var ffTimeRe = regexp.MustCompile(`time=(\d+):(\d+):(\d+(?:\.\d+)?)`)
 
 // ───────────── الطابور والتشغيل ─────────────
 
@@ -806,6 +843,7 @@ func pump(stdout, stderr io.Reader, onLine func(line, src string)) {
 		defer close(done)
 		sc := bufio.NewScanner(r)
 		sc.Buffer(make([]byte, 64*1024), 1<<20)
+		sc.Split(scanLinesCR)
 		for sc.Scan() {
 			line := strings.TrimRight(sc.Text(), "\r ")
 			if line == "" {
@@ -821,6 +859,19 @@ func pump(stdout, stderr io.Reader, onLine func(line, src string)) {
 	go scan(stderr, "stderr", d2)
 	<-d1
 	<-d2
+}
+
+// scanLinesCR: lines end at \n or \r (ffmpeg rewrites its progress line with \r)
+func scanLinesCR(data []byte, atEOF bool) (int, []byte, error) {
+	for i, b := range data {
+		if b == '\n' || b == '\r' {
+			return i + 1, data[:i], nil
+		}
+	}
+	if atEOF && len(data) > 0 {
+		return len(data), data, nil
+	}
+	return 0, nil, nil
 }
 
 func runYtdlp(q *Req, j *job, outDir, name string) {
@@ -896,6 +947,23 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 			title = strings.TrimSpace(line[8:])
 			event(q.JobID, "title", map[string]any{"title": title})
 		default:
+			if c := q.clip(); c > 0 {
+				if m := ffTimeRe.FindStringSubmatch(line); m != nil {
+					h, _ := strconv.ParseFloat(m[1], 64)
+					mi, _ := strconv.ParseFloat(m[2], 64)
+					se, _ := strconv.ParseFloat(m[3], 64)
+					pct := min(99.0, (h*3600+mi*60+se)/c*100)
+					if lastPct >= 90 && pct < 10 {
+						part++ // the audio part after the video
+					}
+					lastPct = pct
+					if time.Since(last) >= 400*time.Millisecond {
+						last = time.Now()
+						event(q.JobID, "progress", map[string]any{"percent": pct, "speed": "", "eta": "", "part": part, "stage": "clip"})
+					}
+					return
+				}
+			}
 			log.Printf("job %s %s: %s", q.JobID, src, line)
 			if src == "stderr" {
 				errLines = append(errLines, strings.TrimSpace(line))
@@ -936,6 +1004,9 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		want := name
 		if want == "" {
 			want = safeFileName(title)
+		}
+		if want != "" {
+			want += clipLabel(q)
 		}
 		if final, rerr := giveRealName(outDir, workName(q), want, files[len(files)-1]); rerr == nil && final != "" {
 			files[len(files)-1] = final
@@ -1455,6 +1526,55 @@ type ytFormat struct {
 	Filesize       float64 `json:"filesize"`
 	FilesizeApprox float64 `json:"filesize_approx"`
 	Tbr            float64 `json:"tbr"`
+	// storyboards (YouTube): sheets of small frames, rows×columns each, one sheet per fragment
+	FormatNote string `json:"format_note"`
+	Width      *int   `json:"width"`
+	Rows       int    `json:"rows"`
+	Columns    int    `json:"columns"`
+	Fragments  []struct {
+		URL      string  `json:"url"`
+		Duration float64 `json:"duration"`
+	} `json:"fragments"`
+}
+
+// filmstrip: n frames spread over the video, cut from the storyboard sheets yt-dlp lists, for the
+// clip timeline. nil when the site has none.
+func filmstrip(formats []ytFormat, duration float64, n int) map[string]any {
+	var best *ytFormat
+	for i := range formats {
+		f := &formats[i]
+		if f.FormatNote != "storyboard" || f.Rows <= 0 || f.Columns <= 0 || f.Width == nil || f.Height == nil || len(f.Fragments) == 0 {
+			continue
+		}
+		// the smallest sheet whose frames are at least 80 px wide
+		if best == nil || (*best.Width < 80 && *f.Width > *best.Width) || (*f.Width >= 80 && *f.Width < *best.Width) {
+			best = f
+		}
+	}
+	if best == nil || duration <= 0 {
+		return nil
+	}
+	per := best.Rows * best.Columns
+	tiles := []map[string]any{}
+	for i := 0; i < n; i++ {
+		t := (float64(i) + 0.5) / float64(n) * duration
+		start := 0.0
+		k := 0
+		for k < len(best.Fragments)-1 && start+best.Fragments[k].Duration <= t {
+			start += best.Fragments[k].Duration
+			k++
+		}
+		fr := best.Fragments[k]
+		idx := 0
+		if fr.Duration > 0 {
+			idx = min(per-1, int((t-start)/fr.Duration*float64(per)))
+		}
+		if !validURL(fr.URL) {
+			return nil
+		}
+		tiles = append(tiles, map[string]any{"url": fr.URL, "x": idx % best.Columns, "y": idx / best.Columns})
+	}
+	return map[string]any{"w": *best.Width, "h": *best.Height, "cols": best.Columns, "rows": best.Rows, "tiles": tiles}
 }
 
 // size of one format in bytes: exact, yt-dlp's estimate, or bitrate × duration. approx tells which.
@@ -1600,6 +1720,9 @@ func probe(q *Req) (map[string]any, error) {
 	}
 	res["heights"] = heights
 	res["subs"] = subLangs(*in)
+	if fs := filmstrip(in.Formats, in.Duration, 10); fs != nil {
+		res["filmstrip"] = fs
+	}
 	res["hasAudio"] = hasAudio || len(in.Formats) == 0
 	sizes, audio := estimateSizes(in.Formats, in.Duration)
 	bySize := map[string]any{}
