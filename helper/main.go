@@ -11,15 +11,19 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	crand "crypto/rand"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"math"
+	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -27,6 +31,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -67,6 +73,8 @@ type Req struct {
 	HelperOnly    bool   `json:"helperOnly"` // selfUpdate: replace only the helper (Firefox updates the extension itself)
 	Lang          string `json:"lang"`
 	AutoUpdate    bool   `json:"autoUpdate"`
+
+	tag string // see lineTag
 }
 
 type job struct {
@@ -205,13 +213,26 @@ func send(v any) {
 		log.Println("marshal:", err)
 		return
 	}
+	if len(b) > 1_000_000 { // the browser closes the connection on anything bigger
+		log.Printf("dropped a %d-byte message", len(b))
+		return
+	}
 	outMu.Lock()
 	defer outMu.Unlock()
+	if gone.Load() {
+		return
+	}
 	var hdr [4]byte
 	binary.LittleEndian.PutUint32(hdr[:], uint32(len(b)))
-	os.Stdout.Write(hdr[:])
-	os.Stdout.Write(b)
+	if _, err := os.Stdout.Write(append(hdr[:], b...)); err != nil {
+		// the browser closed the connection: stop writing, keep the downloads going
+		gone.Store(true)
+		log.Println("browser gone:", err)
+	}
 }
+
+// gone: the browser side closed its end; nothing more can be sent
+var gone atomic.Bool
 
 func reply(id string, data map[string]any) {
 	m := map[string]any{"id": id, "ok": true}
@@ -260,13 +281,16 @@ func main() {
 	if st, err := os.Stat(logPath); err == nil && st.Size() > 2<<20 {
 		os.Remove(logPath)
 	}
-	if lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+	if lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 		log.SetOutput(lf)
 	} else {
 		log.SetOutput(io.Discard)
 	}
-	log.Printf("start v%s args=%q", Version, os.Args[1:])
+	log.Printf("start v%s", Version)
+	// writing to a closed connection must not kill the helper (and every download with it)
+	signal.Ignore(syscall.SIGPIPE)
 	cleanupOldUpdate()
+	cleanupCookieFiles()
 
 	in := bufio.NewReader(os.Stdin)
 	for {
@@ -279,7 +303,8 @@ func main() {
 		}
 		go handle(q)
 	}
-	// المتصفح قفل الاتصال: نسيب التحميلات الشغالة تكمّل
+	// المتصفح قفل الاتصال: نسيب التحميلات الشغالة تكمّل (على كل الأنظمة)
+	gone.Store(true)
 	wg.Wait()
 	log.Println("exit")
 }
@@ -349,6 +374,10 @@ func handle(q *Req) {
 			replyErr(q.ID, errors.New("no file"))
 			return
 		}
+		if !localPath(target) {
+			replyErr(q.ID, errors.New(tr("المكان ده مش على جهازك", "not a local path")))
+			return
+		}
 		st, err := os.Stat(target)
 		if err != nil {
 			replyErr(q.ID, errors.New(tr("الملف مش موجود", "file not found")))
@@ -361,6 +390,11 @@ func handle(q *Req) {
 		reply(q.ID, nil)
 	case "openFile":
 		// play a finished download with the system's default app
+		// only a local video/audio/subtitle file: never a program, shortcut or network path
+		if !localPath(q.File) || !mediaFile(q.File) {
+			replyErr(q.ID, errors.New(tr("هدهد بيفتح ملفات الفيديو والصوت بس", "Hudhud only opens video and audio files")))
+			return
+		}
 		st, err := os.Stat(q.File)
 		if q.File == "" || err != nil || st.IsDir() {
 			replyErr(q.ID, errors.New(tr("الملف مش موجود", "file not found")))
@@ -559,6 +593,22 @@ func defaultDir() string {
 	return filepath.Join(home, "Downloads")
 }
 
+// localPath: an absolute path on this computer (not a \\server\share or //server path)
+func localPath(p string) bool {
+	if p == "" || !filepath.IsAbs(p) || strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//") || strings.ContainsRune(p, 0) {
+		return false
+	}
+	return true
+}
+
+var mediaExts = map[string]bool{
+	".mp4": true, ".m4v": true, ".mkv": true, ".webm": true, ".mov": true, ".avi": true, ".flv": true, ".ts": true, ".3gp": true, ".wmv": true, ".mpg": true, ".mpeg": true,
+	".m4a": true, ".mp3": true, ".aac": true, ".opus": true, ".ogg": true, ".oga": true, ".wav": true, ".flac": true, ".weba": true,
+	".srt": true, ".vtt": true, ".ass": true, ".gif": true,
+}
+
+func mediaFile(p string) bool { return mediaExts[strings.ToLower(filepath.Ext(p))] }
+
 func resolveBase(base string) string {
 	if base != "" && filepath.IsAbs(base) {
 		return filepath.Clean(base)
@@ -616,6 +666,31 @@ func uniquePath(p string) string {
 
 func validURL(u string) bool {
 	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
+}
+
+// cleanupCookieFiles: cookie files left by a helper that crashed or was killed (a running one's files
+// are younger than this; each lives only as long as its download)
+var urlRe = regexp.MustCompile(`https?://[^\s"'<>]+`)
+
+// redactURLs: yt-dlp's lines for the log, with each link cut to its site
+func redactURLs(line string) string {
+	return urlRe.ReplaceAllStringFunc(line, func(u string) string { return hostOf(u) + "/…" })
+}
+
+func hostOf(u string) string {
+	if p, err := url.Parse(u); err == nil {
+		return p.Hostname()
+	}
+	return "?"
+}
+
+func cleanupCookieFiles() {
+	old, _ := filepath.Glob(filepath.Join(os.TempDir(), "hudhud-cookies-*.txt"))
+	for _, f := range old {
+		if st, err := os.Stat(f); err == nil && time.Since(st.ModTime()) > 12*time.Hour {
+			os.Remove(f)
+		}
+	}
 }
 
 func writeCookies(text string) (string, error) {
@@ -677,16 +752,41 @@ func commonArgs(q *Req, cookieFile string) []string {
 
 var rateRe = regexp.MustCompile(`^\d+(\.\d+)?[KkMm]?$`)
 
-const progressTpl = "download:VS %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(info.playlist_index)s|%(info.n_entries)s"
+// yt-dlp's lines we read start with a tag only this job knows, and the title/path come JSON-encoded:
+// a video title can hold a newline or text like "VSFILE …", and must never pass for our own lines.
+const progressFields = " %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(info.playlist_index)s|%(info.n_entries)s"
+
+// lineTag: a random marker for this job's yt-dlp output lines
+func (q *Req) lineTag() string {
+	if q.tag == "" {
+		b := make([]byte, 6)
+		crand.Read(b)
+		q.tag = "HH" + hex.EncodeToString(b)
+	}
+	return q.tag
+}
+
+// tagged: the JSON string after "<tag><kind> " on a line, if the line is ours
+func tagged(line, tag, kind string) (string, bool) {
+	rest, ok := strings.CutPrefix(line, tag+kind+" ")
+	if !ok {
+		return "", false
+	}
+	var v string
+	if json.Unmarshal([]byte(rest), &v) != nil {
+		return "", false
+	}
+	return v, true
+}
 
 func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 	args := commonArgs(q, cookieFile)
 	args = append(args,
 		"--newline", "--progress", "--no-mtime",
 		"--concurrent-fragments", "4", "--retries", "10", "--fragment-retries", "10",
-		"--progress-template", progressTpl,
-		"--print", "after_move:VSFILE %(filepath)s",
-		"--print", "before_dl:VSTITLE %(title)s",
+		"--progress-template", "download:"+q.lineTag()+"P"+progressFields,
+		"--print", "after_move:"+q.lineTag()+"F %(filepath)j",
+		"--print", "before_dl:"+q.lineTag()+"T %(title)j",
 		"-f", formatFor(q),
 	)
 	audio := q.AudioOnly || q.AudioFormat != ""
@@ -898,7 +998,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		event(q.JobID, "error", map[string]any{"message": err.Error()})
 		return
 	}
-	log.Printf("job %s yt-dlp pid=%d url=%s", q.JobID, cmd.Process.Pid, q.URL)
+	log.Printf("job %s yt-dlp pid=%d site=%s", q.JobID, cmd.Process.Pid, hostOf(q.URL)) // never the full link: it can hold tokens
 	event(q.JobID, "started", map[string]any{"dir": outDir})
 
 	var (
@@ -912,8 +1012,8 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 	)
 	pump(stdout, stderr, func(line, src string) {
 		switch {
-		case strings.HasPrefix(line, "VS "):
-			f := strings.Split(line[3:], "|")
+		case src == "stdout" && strings.HasPrefix(line, q.lineTag()+"P "):
+			f := strings.Split(strings.TrimPrefix(line, q.lineTag()+"P "), "|")
 			for len(f) < 8 {
 				f = append(f, "")
 			}
@@ -945,11 +1045,18 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 				ev["items"] = n
 			}
 			event(q.JobID, "progress", ev)
-		case strings.HasPrefix(line, "VSFILE "):
-			files = append(files, strings.TrimSpace(line[7:]))
-		case strings.HasPrefix(line, "VSTITLE "):
-			title = strings.TrimSpace(line[8:])
-			event(q.JobID, "title", map[string]any{"title": title})
+		case src == "stdout" && strings.HasPrefix(line, q.lineTag()+"F "):
+			if v, ok := tagged(line, q.lineTag(), "F"); ok && v != "" {
+				files = append(files, v)
+			}
+		case src == "stdout" && strings.HasPrefix(line, q.lineTag()+"T "):
+			if v, ok := tagged(line, q.lineTag(), "T"); ok {
+				title = strings.Join(strings.Fields(v), " ") // one line, however the site wrote it
+				if r := []rune(title); len(r) > 200 {
+					title = string(r[:200])
+				}
+				event(q.JobID, "title", map[string]any{"title": title})
+			}
 		default:
 			if c := q.clip(); c > 0 {
 				if m := ffTimeRe.FindStringSubmatch(line); m != nil {
@@ -968,7 +1075,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 					return
 				}
 			}
-			log.Printf("job %s %s: %s", q.JobID, src, line)
+			log.Printf("job %s %s: %s", q.JobID, src, redactURLs(line))
 			if src == "stderr" {
 				errLines = append(errLines, strings.TrimSpace(line))
 				if len(errLines) > 30 {

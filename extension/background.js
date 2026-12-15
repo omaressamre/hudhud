@@ -4,15 +4,15 @@ import { pairItems } from './lib/pair.js';
 import { parseM3U8, qualityLabel } from './lib/hls.js';
 import { DEFAULT_SETTINGS, findRule, buildBaseName, buildPath, buildRelDir, sanitizeSegment } from './lib/naming.js';
 import { getEngine, engineStatus } from './engines/index.js';
-import { removeHeaderRule, addHeaderRule, ensureOffscreen } from './engines/browser.js';
-import { onNativeEvent, nativeInfo, request as nativeRequest, cookiesFor, setNativeConfig, disconnectNative } from './engines/native.js';
+import { removeHeaderRule, addHeaderRule, ensureOffscreen, mediaUrlsOf } from './engines/browser.js';
+import { onNativeEvent, nativeInfo, request as nativeRequest, cookiesFor, cookieStoreFor, setNativeConfig, disconnectNative } from './engines/native.js';
 import { installer, IS_FIREFOX } from './lib/platform.js';
 import { initI18n, t, resolveLang } from './lib/i18n.js';
 import { latestRelease } from './lib/config.js';
 import { formatDiagnostics, browserName } from './lib/diagnostics.js';
 import { friendlyError } from './lib/errors.js';
 import { notesFor } from './lib/changelog.js';
-import { fmtSize } from './lib/format.js';
+import { fmtSize, cmpVer } from './lib/format.js';
 
 let i18nReady = initI18n();
 async function tt(key, ...a) { await i18nReady; return t(key, ...a); }
@@ -151,8 +151,12 @@ async function addItem(tabId, rawUrl, c, origin) {
   if (isNew && c.kind === 'dash') inspectDash(tabId, id, url);
 }
 
-async function fetchText(url) {
-  const r = await fetch(url, { credentials: 'include', cache: 'force-cache' });
+// the background shares the normal window's cookies: for a private (incognito) tab, send none
+const isPrivateTab = async (tabId) => !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito;
+const credFor = async (tabId) => ((await isPrivateTab(tabId)) ? 'omit' : 'include');
+
+async function fetchText(url, tabId) {
+  const r = await fetch(url, { credentials: await credFor(tabId), cache: 'force-cache' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
@@ -162,7 +166,7 @@ async function inspectSplit(tabId, id, url) {
   let info = null;
   try {
     const sep = url.includes('?') ? '&' : '?';
-    const r = await fetch(url + sep + 'bytestart=0&byteend=65535', { credentials: 'include' });
+    const r = await fetch(url + sep + 'bytestart=0&byteend=65535', { credentials: await credFor(tabId) });
     if (r.ok) info = sniffMp4(await r.arrayBuffer());
   } catch {}
   await withTab(tabId, (cur) => {
@@ -181,7 +185,7 @@ async function inspectSplit(tabId, id, url) {
 
 async function inspectHls(tabId, id, url) {
   let parsed = null, failed = false;
-  try { parsed = parseM3U8(await fetchText(url), url); } catch { failed = true; }
+  try { parsed = parseM3U8(await fetchText(url, tabId), url); } catch { failed = true; }
   await withTab(tabId, (cur) => {
     const it = cur.items[id];
     if (!it) return false;
@@ -207,7 +211,7 @@ async function inspectHls(tabId, id, url) {
 
 async function inspectDash(tabId, id, url) {
   let text = null;
-  try { text = await fetchText(url); } catch {}
+  try { text = await fetchText(url, tabId); } catch {}
   await withTab(tabId, (cur) => {
     const it = cur.items[id];
     if (!it) return false;
@@ -340,12 +344,14 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 
 // الجودات والعنوان من yt-dlp (بيتحفظوا عشان فتح الإضافة تاني يبقى فوري)
 const probeCache = new Map(); // url → { at, data }
-async function probeUrl(url) {
-  const hit = probeCache.get(url);
+async function probeUrl(url, tabId) {
+  const store = await cookieStoreFor(tabId);
+  const key = (store || '') + '|' + url; // a private tab's answers stay apart from the normal ones
+  const hit = probeCache.get(key);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.data;
-  const cookies = await cookiesFor([url]);
+  const cookies = await cookiesFor([url], store);
   const data = await nativeRequest('probe', { url, userAgent: navigator.userAgent, cookies }, 100_000);
-  probeCache.set(url, { at: Date.now(), data });
+  probeCache.set(key, { at: Date.now(), data });
   if (probeCache.size > 50) probeCache.delete(probeCache.keys().next().value);
   return data;
 }
@@ -355,7 +361,7 @@ async function probeItem({ tabId, itemId: id }) {
   const it = cur.items[id];
   if (!it || it.kind !== 'page') return null;
   let data = null, error = null;
-  try { data = await probeUrl(it.url); } catch (e) { error = String(e.message || e); }
+  try { data = await probeUrl(it.url, tabId); } catch (e) { error = String(e.message || e); }
   await withTab(tabId, (c) => {
     const x = c.items[id];
     if (!x) return false;
@@ -390,14 +396,15 @@ async function makeThumbs({ tabId }) {
     const meta = await pageMeta(tabId);
     const pageUrl = cur.pageUrl || meta.pageUrl || '';
     await ensureOffscreen();
+    const priv = !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito; // no fetching with the normal window's cookies
     const jobKey = `thumbs-${tabId}`;
-    await addHeaderRule(jobKey, pageUrl);
+    await addHeaderRule(jobKey, pageUrl, items.flatMap(mediaUrlsOf));
     const queue = [...items];
     const worker = async () => {
       while (queue.length) {
         const it = queue.shift();
         let thumb = null;
-        if (it.kind !== 'dash' && !it.audioOnly) {
+        if (it.kind !== 'dash' && !it.audioOnly && !priv) {
           try {
             thumb = await chrome.runtime.sendMessage({
               target: 'offscreen', type: 'thumb',
@@ -436,6 +443,7 @@ function updateJobs(fn) {
 function finishJob(j, state, extra = {}) {
   Object.assign(j, extra, { state, endedAt: Date.now() });
   if (state === 'complete') j.percent = 100;
+  if (j.incognito) setTimeout(forgetPrivateJobs, 1000); // the private window may already be closed
   if (handOffToHelper(j)) return; // no error notification: the helper takes it from here
   notify(j);
 }
@@ -522,7 +530,23 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
   checkHelperUpdate(true);
 });
-chrome.runtime.onStartup.addListener(() => { buildMenus(); checkHelperUpdate(); reconcileJobs().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { buildMenus(); checkHelperUpdate(); reconcileJobs().catch(() => {}); forgetPrivateJobs(); });
+
+// Downloads from private (incognito) windows are forgotten once the last private window closes:
+// gone from Hudhud's list and from the browser's download history (the files stay where they were saved).
+async function forgetPrivateJobs() {
+  try {
+    if ((await chrome.windows.getAll()).some((w) => w.incognito)) return;
+    const gone = [];
+    await updateJobs((jobs) => jobs.filter((j) => {
+      if (!j.incognito || j.state === 'in_progress' || j.state === 'paused') return true;
+      if (j.downloadId != null) gone.push(j.downloadId);
+      return false;
+    }));
+    for (const id of gone) chrome.downloads.erase({ id }).catch(() => {});
+  } catch (e) { console.warn('[Hudhud] private jobs', e); }
+}
+chrome.windows.onRemoved.addListener(() => forgetPrivateJobs());
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === 'hh-check-update') return checkUpdateFromMenu();
@@ -620,6 +644,9 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   // a site that already refused a browser download (TikTok & co.) goes straight to the helper,
   // instead of a failed try that can leave a "Save as… .htm" window behind
   if ((engineId || settings.defaultEngine) === 'browser' && !item.live && (await refusesBrowser(pageUrl, item.url)) && (await nativeInfo())) engineId = 'native';
+  const privateTab = tabId != null && tabId >= 0 && !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito;
+  // a private window's HLS / split video: the helper can use that window's own cookies, the browser engine can't
+  if ((engineId || settings.defaultEngine) === 'browser' && privateTab && (item.kind === 'hls' || item.split) && !item.live && (await nativeInfo())) engineId = 'native';
   const engine = getEngine(engineId || settings.defaultEngine) || getEngine('browser');
   if (!engine.canHandle(item)) {
     throw new Error(item.kind === 'direct' ? t('errEngineUnavailable') : t('errNeedsHelper', installer()));
@@ -644,7 +671,9 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   const path = buildPath(shownName, ext, settings, rule);
   const jobId = resumeOf || crypto.randomUUID(); // resume: the same job continues (yt-dlp picks up its .part file)
 
+  const incognito = privateTab;
   const job = {
+    ...(incognito ? { incognito: true } : {}),
     jobId, engine: engine.id, downloadId: null, path, title: name, autoName: titleMode, url: item.url, pageUrl,
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
@@ -658,7 +687,7 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
-    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip });
+    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip, tabId, incognito });
     if (res.queued) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.queued = true; });
     if (res.downloadId != null) {
       const [d] = await chrome.downloads.search({ id: res.downloadId });
@@ -731,7 +760,7 @@ async function tabUrl(tabId) {
 
 async function probePage({ tabId }) {
   const url = await tabUrl(tabId);
-  const cookies = await cookiesFor([url]);
+  const cookies = await cookiesFor([url], await cookieStoreFor(tabId));
   const r = await nativeRequest('probe', { url, userAgent: navigator.userAgent, cookies }, 100_000);
   const settings = await getSettings();
   const rule = findRule(settings.rules, url);
@@ -756,7 +785,7 @@ async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, heig
   const url = forcedUrl || await tabUrl(tabId);
   await i18nReady;
   // the title to show in the list until yt-dlp reports it: from the popup, or from an earlier probe of this URL
-  const known = title || probeCache.get(url)?.data?.title || '';
+  const known = title || probeCache.get((await cookieStoreFor(tabId) || '') + '|' + url)?.data?.title || '';
   const item = { kind: 'page', url, title: known, variants: [{ height, label: height ? height + 'p' : t('bestQuality') }] };
   return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode, clip });
 }
@@ -993,11 +1022,6 @@ async function selfUpdate() {
   setTimeout(() => chrome.runtime.reload(), 400);
   return res;
 }
-function cmpVer(a, b) {
-  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
-  for (let i = 0; i < 3; i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
-  return 0;
-}
 
 async function cancelJob({ jobId }) {
   const { jobs = [] } = await chrome.storage.local.get('jobs');
@@ -1078,9 +1102,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     .then(() => p)
     .then((data) => sendResponse({ ok: true, data }), (e) => sendResponse({ ok: false, error: String(e?.message || e) }));
   if (msg?.target === 'offscreen') return false;
-  // messages from our content script may leave tabId out: it's the sender's tab
-  if (msg && typeof msg === 'object' && msg.tabId == null && sender.tab) msg.tabId = sender.tab.id;
-  if (typeof msg?.type === 'string' && msg.type.startsWith('hls-')) { onHlsMessage(msg); return false; }
+  if (!msg || typeof msg !== 'object' || sender.id !== chrome.runtime.id) return false;
+  // Only Hudhud's own pages (popup, options, the HLS worker) may ask for anything. Our content
+  // script runs inside every website, so what it sends is treated like the website's own words:
+  // it may only report the videos it sees and the page's colour scheme, for its own tab.
+  const own = typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+  if (!own) {
+    if (msg.type === 'elements' && sender.tab) addElementUrls(sender.tab.id, Array.isArray(msg.urls) ? msg.urls.filter((u) => typeof u === 'string' && /^https?:/i.test(u)).slice(0, 200) : []);
+    else if (msg.type === 'scheme') setScheme(!!msg.dark);
+    return false;
+  }
+  if (msg.tabId == null && sender.tab) msg.tabId = sender.tab.id;
+  if (typeof msg.type === 'string' && msg.type.startsWith('hls-')) {
+    if (sender.url.startsWith(chrome.runtime.getURL('offscreen.html'))) onHlsMessage(msg);
+    return false;
+  }
   switch (msg?.type) {
     case 'elements':
       if (sender.tab) addElementUrls(sender.tab.id, msg.urls || []);

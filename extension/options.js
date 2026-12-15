@@ -3,7 +3,7 @@ import { installer, platformReady, currentOs } from './lib/platform.js';
 import { initI18n, applyI18n, applyTheme, t, LANGS } from './lib/i18n.js';
 import { CONFIG, releaseAsset, releasesPage, bugReportUrl } from './lib/config.js';
 import { icon, mascot } from './ui/icons.js';
-import { parseRate } from './lib/format.js';
+import { parseRate, cmpVer } from './lib/format.js';
 
 const $ = (s) => document.querySelector(s);
 const EXAMPLE = [{ match: 'example.com', template: '%hostname - %selector', selector: 'h1', directory: 'Example', maxLength: 80, replace: [{ from: '/\\s*\\|\\s*Example$/', to: '' }] }];
@@ -108,7 +108,7 @@ async function loadNative() {
   st.className = 'stat ' + (missing.length ? 'warn' : 'ok');
   st.dir = 'auto';
   st.textContent = t('connected', info.version, info.ytdlp || '—') + (missing.length ? ' · ' + t('missingTool', missing.join(', ')) : '');
-  $('#updateStatus').textContent = info.version < '0.8.0' ? t('helperOld', installer()) : '';
+  $('#updateStatus').textContent = cmpVer(info.version, '0.8.0') < 0 ? t('helperOld', installer()) : '';
   $('#nativeDir').placeholder = `${info.defaultDir} ${t('defaultSuffix')}`;
 }
 

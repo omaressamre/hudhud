@@ -174,6 +174,8 @@ assert.equal(pickQuality(qo([1080, 720]), 'mp3'), 'mp3');
 assert.equal(pickQuality(qo([1080], false), 'mp3'), 'v1080');
 assert.equal(pickQuality(qo([0]), 'v720'), 'v0');                    // not probed yet: "best"
 assert.equal(fsz(52000000), '49.6 MB');
-const { parseRate } = await import(L + 'format.js');
+const { parseRate, cmpVer } = await import(L + 'format.js');
+// versions compare as numbers: 0.13.1 is newer than 0.8.0 (a text compare says the opposite)
+for (const [a, b, sign] of [['0.13.1', '0.8.0', 1], ['0.8.0', '0.13.1', -1], ['1.0.0', '1.0.0', 0], ['v0.14.0', '0.13.9', 1], ['0.14.0-beta', '0.14.0', -1], ['0.14.0', '0.14', 0]]) assert.equal(Math.sign(cmpVer(a, b)), sign, a + ' vs ' + b);
 for (const [a, b] of [['', ''], ['2M', '2M'], ['2 mb', '2M'], ['500kb', '500K'], ['1,5m', '1.5M'], ['2MB/s', '2M'], ['1G', '1G'], ['٢م', '2M'], ['3s', null], ['abc', null], ['0', null], ['5', null], ['M', null], ['2MM', null]]) assert.equal(parseRate(a), b, a);
 console.log('quality tests passed');

@@ -24,11 +24,17 @@ class Fail extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 
+// Downloads started from a private (incognito) window: this page shares the normal window's cookies,
+// so those downloads send none rather than the wrong person's.
+const privateSignals = new WeakSet();
+const cred = (signal) => (privateSignals.has(signal) ? 'omit' : 'include');
+
 async function fetchBuf(url, range, signal) {
   const headers = range ? { Range: `bytes=${range.start}-${range.end}` } : undefined;
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(url, { credentials: 'include', headers, signal });
+      // a server that stops sending without closing: give up on this try after 90 s (then retry)
+      const r = await fetch(url, { credentials: cred(signal), headers, signal: AbortSignal.any([signal, AbortSignal.timeout(90_000)]) });
       if (!r.ok) throw new Fail('http', `HTTP ${r.status}`);
       return new Uint8Array(await r.arrayBuffer());
     } catch (e) {
@@ -99,6 +105,7 @@ class RemuxFailed extends Error {
 async function download(jobId, plan, mode, jobSignal, state) {
   const ctrl = new AbortController();
   const signal = ctrl.signal;
+  if (privateSignals.has(jobSignal)) privateSignals.add(signal);
   const onAbort = () => ctrl.abort();
   jobSignal.addEventListener('abort', onAbort);
 
@@ -211,6 +218,7 @@ async function run(msg) {
   const { jobId } = msg;
   const ctrl = new AbortController();
   const signal = ctrl.signal;
+  if (msg.private) privateSignals.add(signal);
   const state = { ctrl, fileName: null, blobUrl: null, writable: null };
   jobs.set(jobId, state);
   try {
@@ -246,6 +254,7 @@ async function runMerge(msg) {
   const { jobId, videoUrl, audioUrl, fallbackUrl } = msg;
   const ctrl = new AbortController();
   const signal = ctrl.signal;
+  if (msg.private) privateSignals.add(signal);
   const state = { ctrl, fileName: null, blobUrl: null, writable: null };
   jobs.set(jobId, state);
   const root = await navigator.storage.getDirectory();
@@ -264,7 +273,7 @@ async function runMerge(msg) {
         },
       };
       const open = (url) => async (start = 0) => {
-        const r = await fetch(url, { credentials: 'include', signal, headers: start ? { Range: `bytes=${start}-` } : undefined });
+        const r = await fetch(url, { credentials: cred(signal), signal, headers: start ? { Range: `bytes=${start}-` } : undefined });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r;
       };
@@ -468,8 +477,10 @@ async function cleanup(jobId) {
   } catch {}
 })();
 
-chrome.runtime.onMessage.addListener((msg, _s, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, s, sendResponse) => {
   if (msg?.target !== 'offscreen') return false;
+  // only the extension's own background/pages, never a content script inside a website
+  if (s.id !== chrome.runtime.id || s.tab || !String(s.url || '').startsWith(chrome.runtime.getURL(''))) return false;
   if (msg.type === 'thumb') {
     makeThumb(msg.item).then((t) => sendResponse(t || null), (e) => { console.warn('[Hudhud] thumb', e?.message || e); sendResponse(null); });
     return true;

@@ -117,13 +117,24 @@ export async function nativeInfo(force = false) {
   return info;
 }
 
+/** the cookie jar of this tab: a private (incognito) tab has its own, which must never be mixed with the normal one */
+export async function cookieStoreFor(tabId) {
+  if (tabId == null || tabId < 0) return undefined;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.cookieStoreId) return tab.cookieStoreId; // Firefox
+    if (!tab.incognito) return undefined;
+    return (await chrome.cookies.getAllCookieStores()).find((s) => s.tabIds.includes(tabId))?.id;
+  } catch { return undefined; }
+}
+
 /** الكوكيز بصيغة Netscape اللي yt-dlp بيفهمها */
-export async function cookiesFor(urls) {
+export async function cookiesFor(urls, storeId) {
   const map = new Map();
   for (const u of urls) {
     if (!u || !/^https?:/i.test(u)) continue;
     try {
-      for (const c of await chrome.cookies.getAll({ url: u })) map.set(`${c.domain}|${c.path}|${c.name}`, c);
+      for (const c of await chrome.cookies.getAll(storeId ? { url: u, storeId } : { url: u })) map.set(`${c.domain}|${c.path}|${c.name}`, c);
     } catch {}
   }
   if (!map.size) return '';
@@ -156,7 +167,7 @@ export const nativeEngine = {
     return !item.drm;
   },
 
-  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '', clip = null }) {
+  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '', clip = null, tabId = null }) {
     const common = {
       jobId,
       referer: pageUrl && pageUrl !== item.url ? pageUrl : '',
@@ -180,7 +191,7 @@ export const nativeEngine = {
         audioOnly: !!audioOnly || !!item.audioOnly,
         audioFormat: audioFormat || '',
         playlist: !!playlist,
-        cookies: await cookiesFor([item.url, pageUrl]),
+        cookies: await cookiesFor([item.url, pageUrl], await cookieStoreFor(tabId)),
         // a language picked on the card wins over the settings ("none" picked → no subtitles)
         subs: subLang ? subLang !== 'none' : !!settings.subs,
         subLangs: subLang && subLang !== 'none' ? subLang : settings.subLangs || '',

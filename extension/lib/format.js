@@ -46,3 +46,11 @@ export function parseRate(input) {
   if (!unit && n < 10240) return null;
   return String(n) + unit;
 }
+
+/** compare versions as numbers ("0.13.1" > "0.8.0"); a "-beta" suffix counts as before the release */
+export function cmpVer(a, b) {
+  const parse = (v) => { const [core, pre] = String(v || '').replace(/^v/, '').split('-'); const n = core.split('.').map((x) => parseInt(x, 10) || 0); return [n[0] || 0, n[1] || 0, n[2] || 0, pre ? 0 : 1]; };
+  const pa = parse(a), pb = parse(b);
+  for (let i = 0; i < 4; i++) { const d = (pa[i] ?? 0) - (pb[i] ?? 0); if (d) return d; }
+  return 0;
+}
