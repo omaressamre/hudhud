@@ -119,7 +119,10 @@
   "removedOne": {
     "message": "Un téléchargement retiré"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "1 téléchargement retiré"
+  },
+  "removedN_other": {
     "message": "$1 téléchargements retirés"
   },
   "undo": {
@@ -176,8 +179,8 @@
   "clearAll": {
     "message": "Effacer tous les téléchargements"
   },
-  "checking": {
-    "message": "Recherche…"
+  "checkingUpdates": {
+    "message": "Recherche de mises à jour…"
   },
   "selectedN": {
     "message": "$1 sélectionné(s)"
@@ -209,7 +212,10 @@
   "errCantPause": {
     "message": "Ce téléchargement ne peut pas être mis en pause"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "1 vidéo trouvée"
+  },
+  "videosFound_other": {
     "message": "$1 vidéos trouvées"
   },
   "downloadAll": {
@@ -224,7 +230,10 @@
   "downloadAllMp3": {
     "message": "Tout télécharger en MP3"
   },
-  "startedN": {
+  "startedN_one": {
+    "message": "1 téléchargement lancé"
+  },
+  "startedN_other": {
     "message": "$1 téléchargements lancés"
   },
   "nothingToDownload": {
@@ -270,7 +279,7 @@
     "message": "Finir ici"
   },
   "trimFromNow": {
-    "message": "Depuis la position de la vidéo :"
+    "message": "À partir de ce moment :"
   },
   "trimSecs": {
     "message": "$1 s"
@@ -285,10 +294,10 @@
     "message": "Lire l’extrait"
   },
   "trimPlayStart": {
-    "message": "Le début"
+    "message": "2 premières s"
   },
   "trimPlayEnd": {
-    "message": "La fin"
+    "message": "2 dernières s"
   },
   "trimSummary": {
     "message": "Extrait $1"
@@ -300,19 +309,46 @@
     "message": "Une seconde plus tard"
   },
   "errHelperOld": {
-    "message": "Ton assistant est trop ancien pour couper des extraits. Mets-le à jour d’abord (Réglages → Assistant) puis réessaie"
+    "message": "Votre assistant est trop ancien pour couper des extraits. Mettez-le à jour d’abord (Réglages → Assistant) puis réessayez"
   },
   "trimReload": {
-    "message": "Recharge la page une fois pour avoir l’aperçu"
+    "message": "Rechargez la page une fois pour avoir l’aperçu"
   },
   "trimOtherVideo": {
     "message": "La vidéo de la page n’est pas celle-ci (une pub ?), donc pas d’aperçu pour l’instant"
   },
   "trimBlocked": {
-    "message": "Le navigateur a bloqué la lecture : clique une fois sur la vidéo de la page puis réessaie"
+    "message": "Le navigateur a bloqué la lecture : cliquez une fois sur la vidéo de la page puis réessayez"
   },
   "trimNoVideo": {
     "message": "Aucune vidéo sur cette page pour l’aperçu"
+  },
+  "moveUp": {
+    "message": "Monter"
+  },
+  "moveDown": {
+    "message": "Descendre"
+  },
+  "doneSome": {
+    "message": "Terminé, mais certains téléchargements se sont arrêtés"
+  },
+  "resetDir": {
+    "message": "Revenir au dossier par défaut"
+  },
+  "subLangsHint": {
+    "message": "Codes de langue séparés par des virgules, comme fr,en"
+  },
+  "denoMissingHint": {
+    "message": "Sans lui, YouTube peut échouer : relancez l’installateur"
+  },
+  "confirmExample": {
+    "message": "Cela remplace vos règles de sites par un exemple. Continuer ?"
+  },
+  "confirmAll": {
+    "message": "$1 téléchargements vont démarrer. Continuer ?"
+  },
+  "someFailed": {
+    "message": "$1 n’ont pas pu démarrer"
   },
   "downloadClip": {
     "message": "Télécharger l’extrait"
@@ -446,7 +482,10 @@
   "partN": {
     "message": "Partie $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "1 fichier"
+  },
+  "filesN_other": {
     "message": "$1 fichiers"
   },
   "noAudio": {
@@ -527,7 +566,10 @@
   "helperStep3": {
     "message": "3. Revenez ici et cliquez sur Télécharger"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "Hudhud vous a fait gagner 1 vidéo"
+  },
+  "supportTitle_other": {
     "message": "Hudhud vous a fait gagner $1 vidéos"
   },
   "supportBody": {
@@ -922,6 +964,9 @@
   },
   "checkUpdates": {
     "message": "Rechercher des mises à jour"
+  },
+  "checking": {
+    "message": "Recherche…"
   },
   "upToDate": {
     "message": "Vous avez la dernière version"

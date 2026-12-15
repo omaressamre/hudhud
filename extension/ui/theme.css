@@ -24,7 +24,10 @@
   --hh-text-success: #2F8F73;
   --hh-text-danger: #C8442B;
   --hh-text-on-accent: #FFFFFF;
-  --hh-accent-primary: #EE6A4D;
+  --hh-accent-primary: #EE6A4D;   /* fills, icons, bars: not for text or text on it (3:1) */
+  --hh-accent-strong: #B8452C;    /* buttons with white text (5.3:1) */
+  --hh-accent-text: #B8452C;      /* coral text and links (4.5:1+ on every light background) */
+  --hh-bar-bg: #2D1E3E; --hh-bar-fg: #FFF6EC; --hh-bar-accent: #F5A25D; /* dark bars: toast, undo, selection */
   --hh-accent-warm: #F5A25D;
   --hh-accent-success: #7FD1B9;
   --hh-shadow: 0 18px 44px rgba(45, 30, 62, .18);
@@ -52,6 +55,8 @@
   --hh-text-secondary: #A99BB4;
   --hh-text-success: #7FD1B9;
   --hh-text-danger: #FF8F75;
+  --hh-accent-text: #FF8F75;
+  --hh-bar-bg: #3A2D45; --hh-bar-fg: #F4ECF6;
   --hh-shadow: 0 18px 44px rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
@@ -60,7 +65,7 @@
 html, body { margin: 0; }
 body { font-family: var(--hh-font); color: var(--hh-text-primary); background: var(--hh-bg-page); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
-a { color: var(--hh-accent-primary); }
+a { color: var(--hh-accent-text); }
 [hidden] { display: none !important; }
 
 .brand { font-family: var(--hh-font-brand); font-weight: 800; line-height: 1.1; }
@@ -76,7 +81,7 @@ a { color: var(--hh-accent-primary); }
 .btn:disabled { opacity: .55; cursor: default; }
 .btn svg { width: 16px; height: 16px; flex: none; }
 bdi { unicode-bidi: isolate; }
-.btn-primary { background: var(--hh-accent-primary); color: var(--hh-text-on-accent); }
+.btn-primary { background: var(--hh-accent-strong); color: var(--hh-text-on-accent); }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
 .btn-secondary { background: var(--hh-bg-surface); border-color: var(--hh-border-default); color: var(--hh-text-primary); }
 .btn-secondary:hover:not(:disabled) { border-color: var(--hh-border-strong); }
@@ -136,7 +141,7 @@ bdi { unicode-bidi: isolate; }
 .banner .notes b { display: block; margin-bottom: 2px; font-size: 12px; color: var(--hh-text-primary); }
 .banner .notes ul { margin: 0; padding-inline-start: 16px; }
 .banner .notes li + li { margin-top: 2px; }
-.banner .notes a { display: inline-block; margin-top: 4px; color: var(--hh-accent-primary); font-weight: 500; text-decoration: none; }
+.banner .notes a { display: inline-block; margin-top: 4px; color: var(--hh-accent-text); font-weight: 500; text-decoration: none; }
 .banner .notes a:hover { text-decoration: underline; }
 .banner .close { margin-inline-start: auto; border: 0; background: none; color: var(--hh-text-secondary); cursor: pointer; padding: 2px; }
 .banner .close svg { width: 16px; height: 16px; display: block; }

@@ -40,7 +40,7 @@
         </div>
         <div class="row">
           <div class="lbl"><b data-i18n="optNativeDir"></b><small data-i18n="optNativeDirHint"></small></div>
-          <div class="ctl"><input class="input wide" id="nativeDir" dir="ltr"><button class="btn btn-secondary" id="btnChoose" data-i18n="choose"></button><button class="icon-btn" id="btnResetDir"></button></div>
+          <div class="ctl"><input class="input wide" id="nativeDir" dir="ltr"><button class="btn btn-secondary" id="btnChoose" data-i18n="choose"></button><button class="icon-btn" id="btnResetDir" data-i18n-title="resetDir"></button></div>
         </div>
       </section>
 
@@ -71,8 +71,8 @@
       <section class="card" id="subs">
         <h2 data-i18n="navSubs"></h2>
         <div class="row">
-          <div class="lbl"><b data-i18n="optSubs"></b></div>
-          <div class="ctl"><input class="input short" id="subLangs" dir="ltr" placeholder="ar,en"><label class="toggle"><input type="checkbox" id="subs"><span></span></label></div>
+          <div class="lbl"><b data-i18n="optSubs"></b><small id="subLangsHint" data-i18n="subLangsHint"></small></div>
+          <div class="ctl"><input class="input short" id="subLangs" dir="ltr" placeholder="ar,en" aria-describedby="subLangsHint"><label class="toggle"><input type="checkbox" id="subs"><span></span></label></div>
         </div>
         <div class="row">
           <div class="lbl"><b data-i18n="optEmbedMeta"></b><small data-i18n="optEmbedMetaHint"></small></div>
@@ -83,7 +83,7 @@
           <label class="toggle"><input type="checkbox" id="embedThumb"><span></span></label>
         </div>
         <div class="row">
-          <div class="lbl"><b data-i18n="optClipFast"></b><span data-i18n="optClipFastDesc"></span></div>
+          <div class="lbl"><b data-i18n="optClipFast"></b><small data-i18n="optClipFastDesc"></small></div>
           <label class="toggle"><input type="checkbox" id="clipFast"><span></span></label>
         </div>
       </section>

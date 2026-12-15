@@ -29,7 +29,7 @@ textarea.input { width: 100%; resize: vertical; font-size: 12.5px; line-height: 
 .stat { font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; unicode-bidi: plaintext; }
 .stat::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--hh-border-strong); }
 .stat.ok { color: var(--hh-text-success); } .stat.ok::before { background: var(--hh-text-success); }
-.stat.warn { color: var(--hh-accent-warm); } .stat.warn::before { background: var(--hh-accent-warm); }
+.stat.warn { color: var(--hh-text-warn, #9A5A12); } :root[data-theme="dark"] .stat.warn { color: #F5A25D; } .stat.warn::before { background: var(--hh-accent-warm); }
 .stat.bad { color: var(--hh-text-danger); } .stat.bad::before { background: var(--hh-text-danger); }
 .support-card { display: flex; align-items: center; gap: 24px; padding: 20px 24px; border-radius: 20px; background: var(--hh-bg-sunken); scroll-margin-top: 110px; }
 .support-card .txt { flex: 1; }

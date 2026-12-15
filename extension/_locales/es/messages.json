@@ -119,7 +119,10 @@
   "removedOne": {
     "message": "Se quitó una descarga"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "Se quitó 1 descarga"
+  },
+  "removedN_other": {
     "message": "Se quitaron $1 descargas"
   },
   "undo": {
@@ -176,8 +179,8 @@
   "clearAll": {
     "message": "Borrar todas las descargas"
   },
-  "checking": {
-    "message": "Buscando…"
+  "checkingUpdates": {
+    "message": "Buscando actualizaciones…"
   },
   "selectedN": {
     "message": "$1 seleccionadas"
@@ -209,7 +212,10 @@
   "errCantPause": {
     "message": "Esta descarga no se puede pausar"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "1 video encontrado"
+  },
+  "videosFound_other": {
     "message": "$1 videos encontrados"
   },
   "downloadAll": {
@@ -224,7 +230,10 @@
   "downloadAllMp3": {
     "message": "Descargar todo en MP3"
   },
-  "startedN": {
+  "startedN_one": {
+    "message": "Se inició 1 descarga"
+  },
+  "startedN_other": {
     "message": "Se iniciaron $1 descargas"
   },
   "nothingToDownload": {
@@ -270,7 +279,7 @@
     "message": "Terminar aquí"
   },
   "trimFromNow": {
-    "message": "Desde donde va el video:"
+    "message": "Desde este momento:"
   },
   "trimSecs": {
     "message": "$1 s"
@@ -285,10 +294,10 @@
     "message": "Ver el fragmento"
   },
   "trimPlayStart": {
-    "message": "El inicio"
+    "message": "Primeros 2 s"
   },
   "trimPlayEnd": {
-    "message": "El final"
+    "message": "Últimos 2 s"
   },
   "trimSummary": {
     "message": "Fragmento $1"
@@ -313,6 +322,33 @@
   },
   "trimNoVideo": {
     "message": "No hay ningún video en esta página para la vista previa"
+  },
+  "moveUp": {
+    "message": "Subir"
+  },
+  "moveDown": {
+    "message": "Bajar"
+  },
+  "doneSome": {
+    "message": "Terminado, pero algunas descargas se detuvieron"
+  },
+  "resetDir": {
+    "message": "Volver a la carpeta predeterminada"
+  },
+  "subLangsHint": {
+    "message": "Códigos de idioma separados por comas, como es,en"
+  },
+  "denoMissingHint": {
+    "message": "Sin él, YouTube puede fallar: vuelve a ejecutar el instalador"
+  },
+  "confirmExample": {
+    "message": "Esto reemplaza tus reglas de sitios por un ejemplo. ¿Continuar?"
+  },
+  "confirmAll": {
+    "message": "Se iniciarán $1 descargas. ¿Continuar?"
+  },
+  "someFailed": {
+    "message": "$1 no pudieron empezar"
   },
   "downloadClip": {
     "message": "Descargar fragmento"
@@ -446,7 +482,10 @@
   "partN": {
     "message": "Parte $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "1 archivo"
+  },
+  "filesN_other": {
     "message": "$1 archivos"
   },
   "noAudio": {
@@ -527,7 +566,10 @@
   "helperStep3": {
     "message": "3. Vuelve aquí y pulsa Descargar"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "Hudhud ya te guardó 1 video"
+  },
+  "supportTitle_other": {
     "message": "Hudhud ya te guardó $1 videos"
   },
   "supportBody": {
@@ -922,6 +964,9 @@
   },
   "checkUpdates": {
     "message": "Buscar actualizaciones"
+  },
+  "checking": {
+    "message": "Buscando…"
   },
   "upToDate": {
     "message": "Tienes la última versión"

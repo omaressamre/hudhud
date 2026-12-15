@@ -58,7 +58,7 @@ function renderBanners() {
   const doneCount = st.completed || 0;
   const nextAt = st.nextSupportAt || CONFIG.supportAfter;
   if (doneCount >= nextAt) {
-    out.push(banner('support', 'heart', t('supportTitle', fmtNum(doneCount)), t('supportBody'),
+    out.push(banner('support', 'heart', tn('supportTitle', doneCount), t('supportBody'),
       btn('primary', t('support'), () => openSupport()),
       () => chrome.storage.local.set({ stats: { ...st, nextSupportAt: doneCount + 50 } })));
   }
@@ -106,7 +106,7 @@ function whatsNew(notes) {
   return el('div', { class: 'notes' }, [
     el('b', { text: t('whatsNew') }),
     el('ul', {}, list.map((n) => el('li', { text: n, dir: 'auto' }))),
-    notes.url ? el('a', { href: notes.url, target: '_blank', text: t('releaseNotes') }) : null,
+    notes.url ? el('a', { href: notes.url, target: '_blank', rel: 'noopener', text: t('releaseNotes') }) : null,
   ]);
 }
 function banner(kind, ic, title, body, action, onClose) {
@@ -174,10 +174,12 @@ function renderOutcome() {
   const close = () => el('button', { class: 'x', title: t('dismiss'), html: icon('x'), onclick: ack });
   if (!running && fresh && last.state === 'complete') {
     const n = jobs.filter((j) => j.state === 'complete' && Date.now() - j.endedAt < 90_000).length;
+    // "everything is saved" only when nothing stopped in the same batch
+    const failed = jobs.some((j) => j.state === 'interrupted' && j.error !== 'CANCELED' && Date.now() - (j.endedAt || 0) < 90_000);
     node = el('div', { class: 'strip done' }, [
       mascot('done', 34),
       el('div', { class: 'txt' }, [
-        el('b', { text: n > 1 ? `${t('doneTitle')} · ${t('filesN', fmtNum(n))}` : t('doneTitle') }),
+        el('b', { text: failed ? t('doneSome') : n > 1 ? `${t('doneTitle')} · ${tn('filesN', n)}` : t('doneTitle') }),
         el('div', { class: 'acts' }, [el('button', { class: 'link', text: t('openDownloads'), onclick: () => send({ type: 'openFolder' }).catch(() => {}) })]),
       ]),
       close(),
@@ -247,22 +249,43 @@ function renderStatus() {
 }
 
 // ───────── quality menu ─────────
+let menuAnchor = null;
 function openMenu(anchor, options, current, onPick) {
   const m = $('#menu');
-  m.replaceChildren(...options.map((o) => o === '-' ? el('hr') : el('button', { class: o.value === current ? 'on' : '', onclick: () => { closeMenu(); onPick(o.value); } }, [
+  m.setAttribute('role', 'menu');
+  m.replaceChildren(...options.map((o) => o === '-' ? el('hr', { role: 'separator' }) : el('button', { class: o.value === current ? 'on' : '', role: 'menuitemradio', 'aria-checked': String(o.value === current), onclick: () => { closeMenu(); onPick(o.value); } }, [
     el('span', { class: 'l' }, [o.value === current ? iconEl('check') : null, o.label]),
     el('span', { class: 'r', text: o.hint || '', dir: 'ltr' }),
   ])));
   m.hidden = false;
+  menuAnchor = anchor;
+  anchor.setAttribute('aria-expanded', 'true');
   const r = anchor.getBoundingClientRect();
   const h = m.offsetHeight, w = m.offsetWidth;
   const top = r.top - h - 6 > 8 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8);
   const rtl = document.dir === 'rtl';
   m.style.top = Math.max(8, top) + 'px';
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, rtl ? r.right - w : r.left)) + 'px';
+  // keyboard: focus the current choice; arrows move, Escape closes and goes back to the button
+  (m.querySelector('button.on') || m.querySelector('button'))?.focus();
   setTimeout(() => addEventListener('click', closeMenu, { once: true }), 0);
 }
-function closeMenu() { $('#menu').hidden = true; }
+function closeMenu() {
+  const m = $('#menu');
+  if (m.hidden) return;
+  m.hidden = true;
+  if (menuAnchor) { menuAnchor.setAttribute('aria-expanded', 'false'); if (m.contains(document.activeElement)) menuAnchor.focus(); }
+  menuAnchor = null;
+}
+$('#menu').addEventListener('keydown', (e) => {
+  const items = [...$('#menu').querySelectorAll('button')];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length]?.focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus(); }
+  else if (e.key === 'Home') { e.preventDefault(); items[0]?.focus(); }
+  else if (e.key === 'End') { e.preventDefault(); items.at(-1)?.focus(); }
+});
 
 /** estimated file size for the quality menu: "≈ 52 MB" (approx) or "52 MB" (exact) */
 export function sizeHint(bytes, approx = true) {
@@ -295,7 +318,7 @@ function subChoice(it) {
 function subsButton(it) {
   if (!it.subs?.length || !hasNative() || it.live) return null;
   const { lang, mode } = subChoice(it);
-  const b = el('button', { class: 'qsel cc' + (lang !== 'none' ? ' on' : ''), title: t('subtitles'), onclick: (e) => {
+  const b = el('button', { class: 'qsel cc' + (lang !== 'none' ? ' on' : ''), title: t('subtitles'), 'aria-label': t('subtitles'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => {
     e.stopPropagation();
     const modes = [['embed', t('subModeEmbed')], ['srt', t('subModeSrt')], ['burn', t('subModeBurn')]];
     openMenu(b, [
@@ -315,7 +338,6 @@ function subsButton(it) {
 // ───────── clip: download only a part of the video ─────────
 const trimOpen = new Set();
 const clips = new Map(); // page item id → { start, end } in seconds (0.1 s steps)
-const restoreAt = new Map(); // page item id → where the page's video was when the panel opened
 let trimDragging = false;
 const r10 = (x) => Math.round(x * 10) / 10;
 const clk = (s) => (s >= 0.5 ? fmtDur(s) : '0:00');
@@ -341,31 +363,57 @@ const samePageVideo = (it, r) => {
 };
 const ytId = (u) => { try { const x = new URL(u); return x.searchParams.get('v') || (/^\/shorts\/([\w-]+)/.exec(x.pathname) || [])[1] || ''; } catch { return ''; } };
 
+let trimPort = null;
+/** hold a line to the page while the panel is open: when the popup closes, the page puts its video back */
+function armRestore() {
+  if (trimPort) return;
+  try {
+    trimPort = chrome.tabs.connect(tabId, { name: 'hh-trim', frameId: 0 });
+    trimPort.onDisconnect.addListener(() => { trimPort = null; });
+    trimPort.postMessage({ arm: true });
+  } catch { trimPort = null; }
+}
+function saveTrim(it) {
+  const c = clips.get(it.id);
+  try { chrome.storage.session.set({ ['trim:' + tabId]: c ? { id: it.id, url: it.url, start: c.start, end: c.end, open: trimOpen.has(it.id) } : null }); } catch {}
+}
+/** the clip picked before the popup was closed, for the same video */
+async function loadTrim() {
+  try {
+    const saved = (await chrome.storage.session.get('trim:' + tabId))['trim:' + tabId];
+    const it = state?.items.find((i) => i.kind === 'page');
+    if (!saved || !it || saved.id !== it.id || saved.url !== it.url) return;
+    clips.set(it.id, { start: saved.start, end: saved.end });
+    if (saved.open) { trimOpen.add(it.id); armRestore(); }
+    keys.page = ''; renderPage();
+  } catch {}
+}
+
 async function openTrim(it) {
   const r = await pageVideo({ op: 'get' });
   const same = samePageVideo(it, r);
-  if (same) restoreAt.set(it.id, { t: r.t, paused: r.paused });
+  if (same) armRestore();
   if (!clips.has(it.id)) {
     const D = r10(it.duration);
     const start = Math.max(0, Math.min(same ? Math.floor(r.t * 10) / 10 : 0, D - 30));
     clips.set(it.id, { start, end: Math.min(D, start + 30) });
   }
   trimOpen.add(it.id);
+  saveTrim(it);
   keys.page = ''; renderPage();
 }
 function closeTrim(it) {
   trimOpen.delete(it.id);
-  const back = restoreAt.get(it.id);
-  restoreAt.delete(it.id);
   // the page's video goes back to where the person left it
-  if (back) pageVideo({ op: 'seek', t: back.t, pause: back.paused, play: !back.paused });
+  if (trimPort) { try { trimPort.postMessage({ restore: true }); trimPort.disconnect(); } catch {} trimPort = null; }
+  saveTrim(it);
   keys.page = ''; renderPage();
 }
 
 function trimPanel(it, fullBytes) {
   const D = r10(it.duration), c = clips.get(it.id);
   const pc = (x) => (x / D) * 100 + '%';
-  const strip = el('div', { class: 'strip', dir: 'ltr' });
+  const strip = el('div', { class: 'film', dir: 'ltr' });
   const fs = it.filmstrip;
   if (fs?.tiles?.length && fs.cols > 0 && fs.w > 0 && fs.h > 0) {
     // each tile shows one frame at its own shape (cropped at the sides), never stretched
@@ -409,14 +457,19 @@ function trimPanel(it, fullBytes) {
   };
   const fS = field('start', t('trimStart')), fE = field('end', t('trimEnd'));
 
-  const look = (r) => { pv = r == null ? 'reload' : !r.ok ? 'none' : samePageVideo(it, r) ? (r.blocked ? 'blocked' : 'ok') : 'other'; return pv === 'ok' || pv === 'blocked'; };
+  let blockedUntil = 0; // "the browser blocked playback" stays up long enough to read and act on
+  const look = (r) => {
+    if (r?.blocked) blockedUntil = Date.now() + 8000;
+    pv = r == null ? 'reload' : !r.ok ? 'none' : samePageVideo(it, r) ? (Date.now() < blockedUntil ? 'blocked' : 'ok') : 'other';
+    return pv === 'ok' || pv === 'blocked';
+  };
   const fromPage = async (fn) => { const r = await pageVideo({ op: 'get' }); if (look(r)) fn(r.t); update(); };
   const mark = (key, label) => el('button', { class: 'mark', type: 'button', text: label, onclick: () => fromPage((x) => set(key, key === 'start' ? Math.floor(x * 10) / 10 : Math.ceil(x * 10) / 10)) });
   const chip = (n, label) => el('button', { class: 'chip', type: 'button', text: label, onclick: () => fromPage((x) => {
     const s0 = Math.max(0, Math.min(Math.floor(x * 10) / 10, D - n));
     c.start = s0; c.end = Math.min(D, r10(s0 + n)); update();
   }) });
-  const play = async (from, to) => { look(await pageVideo({ op: 'play', from, to })); update(); };
+  const play = async (from, to) => { blockedUntil = 0; look(await pageVideo({ op: 'play', from, to })); update(); };
   const pvRow = el('div', { class: 'prev' }, [
     el('button', { class: 'pbtn main', type: 'button', onclick: () => play(c.start, c.end) }, [iconEl('play'), t('trimPlay')]),
     el('button', { class: 'pbtn', type: 'button', onclick: () => play(c.start, Math.min(c.end, c.start + 2)) }, [t('trimPlayStart')]),
@@ -439,6 +492,7 @@ function trimPanel(it, fullBytes) {
     sumL.textContent = t('trimSummary', clkT(len));
     sumR.textContent = fullBytes > 0 ? '~' + fmtSize((fullBytes * len) / D) : '';
     pvRow.hidden = pv === 'reload' || pv === 'other' || pv === 'none';
+    clearTimeout(update.save); update.save = setTimeout(() => saveTrim(it), 300);
     const msg = { reload: t('trimReload'), other: t('trimOtherVideo'), none: t('trimNoVideo'), blocked: t('trimBlocked') }[pv] || '';
     if (nopv.textContent !== msg) nopv.textContent = msg;
     nopv.hidden = !msg;
@@ -485,7 +539,7 @@ function trimPanel(it, fullBytes) {
     strip, ticks,
     el('div', { class: 'row2' }, [fS.box, fE.box]),
     el('div', { class: 'row2' }, [mark('start', t('trimMarkStart')), mark('end', t('trimMarkEnd'))]),
-    el('div', { class: 'chips' }, [el('span', { text: t('trimFromNow') }), chip(15, t('trimSecs', fmtNum(15))), chip(30, t('trimSecs', fmtNum(30))), chip(60, t('trimMins', fmtNum(1)))]),
+    el('div', { class: 'chips' }, [el('span', { text: t('trimFromNow') }), chip(15, t('trimSecs', '15')), chip(30, t('trimSecs', '30')), chip(60, t('trimMins', '1'))]),
     pvRow, nopv,
     el('div', { class: 'sum' }, [sumL, sumR]),
   ]);
@@ -499,8 +553,9 @@ function renderPage() {
   const it = state?.items.find((i) => i.kind === 'page');
   const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id), it.subs?.length, subPick.get(it.id), local.subMode, trimOpen.has(it?.id), canClip(it), Math.floor((Date.now() - (probeStarted.get(it?.id) || 0)) / 1000) < 13]) : '';
   if (k === keys.page) return;
-  keys.page = k;
   const box = $('#pageCard');
+  if (busyIn(box)) { setTimeout(renderPage, 800); return; } // after they're done
+  keys.page = k;
   if (!it) { box.replaceChildren(); return; }
   const out = [];
   if (it.playlistCount > 0 && !it.isPlaylist && !local.dismissedPlaylist?.includes(it.id)) {
@@ -513,7 +568,7 @@ function renderPage() {
   const waiting = hasNative() && !it.probed && !it.isPlaylist && Date.now() - (probeStarted.get(it.id) || Date.now()) < 12_000;
   if (waiting && !probeStarted.has(it.id)) probeStarted.set(it.id, Date.now());
   if (waiting) setTimeout(() => { keys.page = ''; renderPage(); }, 1000);
-  const q = waiting ? el('button', { class: 'qsel loading', disabled: true }, [el('span', { class: 'spin' }), t('loadingQualities')]) : el('button', { class: 'qsel', onclick: (e) => { e.stopPropagation(); openMenu(q, opts, picked.get(it.id), (v) => { picked.set(it.id, v); local.lastQuality = v; chrome.storage.local.set({ lastQuality: v }); keys.page = ''; renderPage(); }); } }, [cur.label, cur.hint ? el('span', { class: 'qsize', text: cur.hint, dir: 'ltr' }) : null, iconEl('chevron')]);
+  const q = waiting ? el('button', { class: 'qsel loading', disabled: true }, [el('span', { class: 'spin' }), t('loadingQualities')]) : el('button', { class: 'qsel', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: (e) => { e.stopPropagation(); openMenu(q, opts, picked.get(it.id), (v) => { picked.set(it.id, v); local.lastQuality = v; chrome.storage.local.set({ lastQuality: v }); keys.page = ''; renderPage(); }); } }, [cur.label, cur.hint ? el('span', { class: 'qsize', text: cur.hint, dir: 'ltr' }) : null, iconEl('chevron')]);
   const name = el('input', { class: 'input name', placeholder: t('fileNameHint'), value: names.get(it.id) ?? '', title: t('fileName') });
   name.addEventListener('input', () => names.set(it.id, name.value));
   const note = el('div', { class: 'note' + (it.probeError ? ' err' : ''), text: it.probeError ? `${t('errQualities')}: ${it.probeError}` : it.live ? t('liveNote') : '' });
@@ -606,12 +661,17 @@ export function groupItems(items) {
   return out;
 }
 let othersOpen = false;
+const enginePick = new Map(); // item id → the engine picked on its card (kept across redraws)
+/** something is being typed or picked in this box: don't redraw it under the person's hands */
+const busyIn = (box) => box.contains(document.activeElement) && document.activeElement.matches('input, select, textarea');
+
 function renderItems() {
   const items = (state?.items || []).filter((i) => i.kind !== 'page');
   const k = JSON.stringify(items.map((i) => [i.id, i.variants?.length, i.size, i.thumb, i.title, i.engines, i.drm, i.height, i.duration, openOpts.has(i.id)])) + hasNative() + state?.settings.defaultEngine + othersOpen;
   if (k === keys.items) return;
-  keys.items = k;
   const box = $('#items');
+  if (busyIn(box)) { setTimeout(renderItems, 800); return; } // after they're done
+  keys.items = k;
   const nodes = [];
   const groups = groupItems(items);
   // on YouTube & co. the page's own video comes first; the rest wait behind one line
@@ -623,7 +683,7 @@ function renderItems() {
     // one line to take them all: as videos or as MP3
     const all = allTargets();
     nodes.push(el('div', { class: 'allrow' }, [
-      el('span', { text: t('videosFound', fmtNum(groups.length)) }),
+      el('span', { text: tn('videosFound', groups.length) }),
       all.audio ? el('button', { class: 'link-btn', text: t('allMp3'), onclick: () => downloadAll('mp3', false) }) : null,
       el('button', { class: 'link-btn', text: t('downloadAll'), onclick: () => downloadAll('', false) }),
     ]));
@@ -640,19 +700,21 @@ function allTargets(withPage = true) {
   return { vids, page, count: vids.length + (page ? 1 : 0), audio: hasNative() && vids.some((g) => g.engines.includes('native')) };
 }
 async function downloadAll(fmt = '', withPage = true) {
-  const { vids, page } = allTargets(withPage);
-  let n = 0;
+  const { vids, page, count } = allTargets(withPage);
+  if (count > 8 && !confirm(t('confirmAll', fmtNum(count)))) return; // a page full of videos: ask once
+  let n = 0, failed = 0;
   if (page && (fmt ? page.audio : page.download)) { fmt ? page.audio(fmt) : page.download(); n++; }
   for (const g of vids) {
     const it = g.members?.[0] || g;
     if (fmt && !(hasNative() && g.engines.includes('native') && g.hasAudio !== false)) continue;
     const def = state.settings.defaultEngine;
     try {
-      await send({ type: 'download', tabId, itemId: it.id, baseName: g.suggestedName, engine: fmt ? 'native' : (g.engines.includes(def) ? def : g.engines[0]), variant: 0, audioFormat: fmt });
+      await send({ type: 'download', tabId, itemId: it.id, baseName: names.get(g.id) || names.get(it.id) || g.suggestedName, engine: fmt ? 'native' : (enginePick.get(g.id) || (g.engines.includes(def) ? def : g.engines[0])), variant: 0, audioFormat: fmt });
       n++;
-    } catch (e) { console.warn('[Hudhud] download all', e); }
+    } catch (e) { failed++; console.warn('[Hudhud] download all', e); }
   }
-  toast(n ? t('startedN', fmtNum(n)) : t('nothingToDownload'), { kind: n ? 'ok' : 'err' });
+  const msg = n ? tn('startedN', n) + (failed ? ' · ' + t('someFailed', fmtNum(failed)) : '') : t('nothingToDownload');
+  toast(msg, { kind: n && !failed ? 'ok' : 'err' });
   loadJobs();
 }
 function itemCard(it) {
@@ -692,7 +754,9 @@ function itemCard(it) {
   }
   let engine = null;
   if (it.engines.length > 1) {
-    engine = el('select', { class: 'select', title: t('engine') }, it.engines.map((e) => el('option', { value: e, text: t(e === 'native' ? 'helper' : 'browser'), selected: e === state.settings.defaultEngine })));
+    const want = enginePick.get(it.id) ?? state.settings.defaultEngine;
+    engine = el('select', { class: 'select', title: t('engine') }, it.engines.map((e) => el('option', { value: e, text: t(e === 'native' ? 'helper' : 'browser'), selected: e === want })));
+    engine.addEventListener('change', () => enginePick.set(it.id, engine.value));
   }
   const hint = () => {
     if (blocked) return;
@@ -782,7 +846,16 @@ function jobMenu(j) {
   if (j.state === 'paused') return [mi('play', t('resume'), () => send({ type: 'resumeJob', jobId: j.jobId }).then(loadJobs).catch((e) => flash(e.message, true))), '-', cancel];
   if (j.queued && j.engine === 'native') {
     const ids = [...$('#jobs').querySelectorAll('.job.waiting')].map((c) => c.dataset.id).filter((id) => id !== j.jobId);
-    return [mi('download', t('startNext'), () => send({ type: 'reorderQueue', jobIds: [j.jobId, ...ids] }).then(loadJobs).catch((e) => flash(e.message, true))), '-', cancel];
+    // the same order changes as dragging, for the keyboard and for people who don't drag
+    const order = [...$('#jobs').querySelectorAll('.job.waiting')].map((c) => c.dataset.id);
+    const at = order.indexOf(j.jobId);
+    const move = (to) => { const o = order.filter((id) => id !== j.jobId); o.splice(to, 0, j.jobId); return send({ type: 'reorderQueue', jobIds: o }).then(loadJobs).catch((e) => flash(e.message, true)); };
+    return [
+      mi('download', t('startNext'), () => send({ type: 'reorderQueue', jobIds: [j.jobId, ...ids] }).then(loadJobs).catch((e) => flash(e.message, true))),
+      at > 0 ? mi('chevron', t('moveUp'), () => move(at - 1)) : null,
+      at >= 0 && at < order.length - 1 ? mi('chevron', t('moveDown'), () => move(at + 1)) : null,
+      '-', cancel,
+    ];
   }
   return [
     canPause(j) ? mi('pause', t('pause'), async () => {
@@ -823,7 +896,7 @@ function generalMenu() {
 }
 const cardsOf = (list) => list.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean);
 async function checkUpdatesNow() {
-  toast(t('checking'), { kind: 'busy', ms: 0 });
+  toast(t('checkingUpdates'), { kind: 'busy', ms: 0 });
   let v = null;
   const minWait = new Promise((r) => setTimeout(r, 700)); // no spinner that blinks away unread
   try { v = await send({ type: 'checkUpdate' }); } catch {}
@@ -927,7 +1000,7 @@ async function jobView(j) {
   let status = '', detail = '', track = '', cls = '', pctText = '', bPaused = false;
   if (j.state === 'complete') {
     status = t('jobDone'); track = 'done'; cls = 'ok';
-    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? t('filesN', fmtNum(j.files)) : '', j.noAudio ? t('noAudio') : '', j.note].filter(Boolean).join(' · ');
+    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? tn('filesN', j.files) : '', j.noAudio ? t('noAudio') : '', j.note].filter(Boolean).join(' · ');
   } else if (j.state === 'interrupted') {
     status = j.error === 'CANCELED' ? t('jobCanceled') : t('jobStopped'); track = 'error'; cls = 'err';
     detail = j.error === 'CANCELED' ? '' : jobError(j);
@@ -1004,9 +1077,12 @@ async function renderJobs() {
   b.textContent = t('removeFailed', fmtNum(failed.length));
   b.onclick = () => removeJobs(failed, ...failed.map((j) => $(`.job[data-id="${j.jobId}"]`)).filter(Boolean));
   if (dragging) return; // don't redraw under the pointer while a card is being dragged
+  const run = ++renderJobs.run; // a slower earlier run must not paint over a newer one
   const nodes = await Promise.all(list.map(jobView));
+  if (run !== renderJobs.run || dragging) return;
   $('#jobs').replaceChildren(...nodes);
 }
+renderJobs.run = 0;
 
 // drag a waiting download up or down the line
 let dragging = null;
@@ -1014,6 +1090,7 @@ const canPause = (j) => j.engine === 'native' ? !j.merging && !j.burning && !j.c
 $('#jobs').addEventListener('dragstart', (e) => {
   const c = e.target.closest('.job.waiting'); if (!c) return;
   dragging = c; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', c.dataset.id); // Firefox starts a drag only with data
 });
 $('#jobs').addEventListener('dragover', (e) => {
   if (!dragging) return;
@@ -1032,6 +1109,7 @@ $('#jobs').addEventListener('dragend', async () => {
 
 /** remove from the list with a short fade, then offer “Undo” for 5 s */
 let undoTimer = null;
+let undoList = []; // everything removed while the undo bar is up: one "Undo" brings it all back
 async function removeJobs(list, ...cards) {
   if (!list.length) return;
   for (const j of list) removing.add(j.jobId);
@@ -1039,16 +1117,18 @@ async function removeJobs(list, ...cards) {
   await new Promise((r) => setTimeout(r, 220));
   await send({ type: 'removeJobs', jobIds: list.map((j) => j.jobId) }).catch(() => {});
   const u = $('#undo');
-  u.querySelector('span').textContent = list.length === 1 ? t('removedOne') : t('removedN', fmtNum(list.length));
+  undoList = u.hidden ? [...list] : [...undoList, ...list];
+  const all = undoList;
+  u.querySelector('span').textContent = all.length === 1 ? t('removedOne') : tn('removedN', all.length);
   u.hidden = false;
   u.querySelector('button').onclick = async () => {
-    clearTimeout(undoTimer); u.hidden = true;
-    await send({ type: 'restoreJobs', jobs: list }).catch(() => {});
-    for (const j of list) removing.delete(j.jobId);
+    clearTimeout(undoTimer); u.hidden = true; undoList = [];
+    await send({ type: 'restoreJobs', jobs: all }).catch(() => {});
+    for (const j of all) removing.delete(j.jobId);
     loadJobs();
   };
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => { u.hidden = true; for (const j of list) removing.delete(j.jobId); renderJobs(); }, 5000);
+  undoTimer = setTimeout(() => { u.hidden = true; for (const j of all) removing.delete(j.jobId); undoList = []; renderJobs(); }, 5000);
   await loadJobs();
 }
 
@@ -1078,6 +1158,7 @@ async function loadState() {
   }
   requestExtras();
   renderAll();
+  if (!loadState.trimLoaded) { loadState.trimLoaded = true; loadTrim(); }
 }
 async function loadJobs() {
   const r = await chrome.storage.local.get(['subMode', 'ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);

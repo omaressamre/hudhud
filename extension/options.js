@@ -58,14 +58,15 @@ function collect() {
 }
 
 async function save() {
-  let rules;
+  // a field with a mistake keeps its last good value and says so; everything else still saves
+  let rules = current.rules || [];
   try {
-    rules = JSON.parse($('#rules').value.trim() || '[]');
-    validateRules(rules);
+    const r = JSON.parse($('#rules').value.trim() || '[]');
+    validateRules(r);
+    rules = r;
     $('#rulesErr').textContent = '';
   } catch (e) {
     $('#rulesErr').textContent = t('rulesInvalid', e.message);
-    return;
   }
   // a speed limit that isn't one: say so right there and keep the last good value
   const rateOk = parseRate($('#rateLimit').value) !== null;
@@ -73,10 +74,12 @@ async function save() {
   $('#rateErr').textContent = rateOk ? '' : t('rateInvalid');
   const next = { ...collect(), rules }; // a wrong speed keeps the last good one; the rest still saves
   if (rateOk) $('#rateLimit').value = next.rateLimit; // show it the way it's used: "2 mb" → "2M"
-  if (next.nativeDir && !/^(\/|[a-zA-Z]:[\\/]|\\\\)/.test(next.nativeDir)) return toast(t('pathAbsolute'), false);
+  if (next.nativeDir && !/^(\/|[a-zA-Z]:[\\/]|\\\\)/.test(next.nativeDir)) { toast(t('pathAbsolute'), false); next.nativeDir = current.nativeDir || ''; }
   const langChanged = next.uiLang !== current.uiLang, themeChanged = next.theme !== current.theme;
   current = next;
   await chrome.storage.local.set({ settings: next });
+  // numbers shown as they were saved (500 → 200 when 200 is the most)
+  for (const k of ['maxLength', 'minSizeMB', 'maxConcurrent']) if ($('#' + k) && document.activeElement !== $('#' + k)) $('#' + k).value = next[k];
   if (langChanged) { await initI18n(next.uiLang); applyI18n(); renderStatic(); loadNative(); }
   if (themeChanged) await applyTheme(next.theme);
   if (rateOk) toast(t('saved'));
@@ -107,14 +110,14 @@ async function loadNative() {
   const missing = [!info.ytdlp && 'yt-dlp', !info.ffmpeg && 'ffmpeg', !info.deno && 'Deno'].filter(Boolean);
   st.className = 'stat ' + (missing.length ? 'warn' : 'ok');
   st.dir = 'auto';
-  st.textContent = t('connected', info.version, info.ytdlp || '—') + (missing.length ? ' · ' + t('missingTool', missing.join(', ')) : '');
+  st.textContent = t('connected', info.version, info.ytdlp || '—') + (missing.length ? ' · ' + t('missingTool', missing.join(', ')) + (!info.deno ? ' · ' + t('denoMissingHint') : '') : '');
   $('#updateStatus').textContent = cmpVer(info.version, '0.8.0') < 0 ? t('helperOld', installer()) : '';
   $('#nativeDir').placeholder = `${info.defaultDir} ${t('defaultSuffix')}`;
 }
 
 function renderStatic() {
   $('#ver').textContent = t('version', chrome.runtime.getManifest().version);
-  $('#btnCheckUpdate').addEventListener('click', async () => {
+  $('#btnCheckUpdate').onclick = async () => {
     const b = $('#btnCheckUpdate'), st = $('#selfUpdateStatus');
     b.disabled = true; st.textContent = t('checking');
     try {
@@ -122,11 +125,24 @@ function renderStatic() {
       st.textContent = latest === null ? t('updateCheckFailed') : latest ? t('updateFound', latest) : t('upToDate');
     } catch { st.textContent = t('updateCheckFailed'); }
     b.disabled = false;
-  });
+  };
   $('#rateLimit').placeholder = t('noLimit');
 }
 
+// every control is named after its row's title (screen readers said only "checkbox" before)
+function labelControls() {
+  document.querySelectorAll('.row').forEach((row, i) => {
+    const b = row.querySelector('.lbl b');
+    if (!b) return;
+    b.id ||= 'lbl-' + i;
+    for (const c of row.querySelectorAll('input, select, textarea')) if (!c.hasAttribute('aria-label') && !c.hasAttribute('aria-labelledby')) c.setAttribute('aria-labelledby', b.id);
+  });
+  const r = $('#btnResetDir');
+  if (r) r.setAttribute('aria-label', t('resetDir'));
+}
+
 function wire() {
+  labelControls();
   for (const k of [...BOOL, 'defaultEngine', 'maxConcurrent', 'uiLang', 'theme']) $('#' + k).addEventListener('change', save);
   // while typing: mark it as soon as it can't be a speed, clear the mark when it can
   $('#rateLimit').addEventListener('input', () => {
@@ -170,7 +186,10 @@ function wire() {
     try { text = await send({ type: 'diagnostics' }); await navigator.clipboard.writeText(text); } catch {}
     chrome.tabs.create({ url: bugReportUrl(text) });
   });
-  $('#btnExample').addEventListener('click', () => { $('#rules').value = JSON.stringify(EXAMPLE, null, 2); save(); });
+  $('#btnExample').addEventListener('click', () => {
+    if ($('#rules').value.trim() && $('#rules').value.trim() !== '[]' && !confirm(t('confirmExample'))) return;
+    $('#rules').value = JSON.stringify(EXAMPLE, null, 2); save();
+  });
   // nav highlight
   const links = [...document.querySelectorAll('.nav a')];
   const obs = new IntersectionObserver((ents) => {

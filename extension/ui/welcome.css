@@ -13,7 +13,7 @@ h1 { margin: 0; font-size: 52px; }
 .step { display: flex; gap: 16px; padding: 18px 20px; border-radius: 20px; background: var(--hh-bg-card); border: 1.5px solid var(--hh-border-default); }
 .step.now { background: var(--hh-bg-surface); border: 2px solid var(--hh-accent-primary); }
 .step .n { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--hh-bg-surface); color: var(--hh-text-secondary); border: 1.5px solid var(--hh-border-default); }
-.step.now .n { background: var(--hh-accent-primary); color: #fff; border-color: transparent; }
+.step.now .n { background: var(--hh-accent-strong); color: #fff; border-color: transparent; }
 .step.done .n { background: var(--hh-accent-success); color: #fff; border-color: transparent; }
 .step b { font-size: 17px; font-weight: 600; }
 .step p { margin: 6px 0 0; font-size: 14px; line-height: 1.65; color: var(--hh-text-secondary); }

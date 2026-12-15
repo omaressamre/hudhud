@@ -137,7 +137,19 @@
   "removedOne": {
     "message": "Removed one download"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "Removed 1 download"
+  },
+  "removedN_two": {
+    "message": "Removed 2 downloads"
+  },
+  "removedN_few": {
+    "message": "Removed $1 downloads"
+  },
+  "removedN_many": {
+    "message": "Removed $1 downloads"
+  },
+  "removedN_other": {
     "message": "Removed $1 downloads"
   },
   "undo": {
@@ -194,8 +206,8 @@
   "clearAll": {
     "message": "Clear all downloads"
   },
-  "checking": {
-    "message": "Checking…"
+  "checkingUpdates": {
+    "message": "Checking for updates…"
   },
   "selectedN": {
     "message": "$1 selected"
@@ -227,7 +239,19 @@
   "errCantPause": {
     "message": "This download can’t be paused"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "1 video found"
+  },
+  "videosFound_two": {
+    "message": "2 videos found"
+  },
+  "videosFound_few": {
+    "message": "$1 videos found"
+  },
+  "videosFound_many": {
+    "message": "$1 videos found"
+  },
+  "videosFound_other": {
     "message": "$1 videos found"
   },
   "downloadAll": {
@@ -242,7 +266,19 @@
   "downloadAllMp3": {
     "message": "Download all as MP3"
   },
-  "startedN": {
+  "startedN_one": {
+    "message": "Started 1 download"
+  },
+  "startedN_two": {
+    "message": "Started 2 downloads"
+  },
+  "startedN_few": {
+    "message": "Started $1 downloads"
+  },
+  "startedN_many": {
+    "message": "Started $1 downloads"
+  },
+  "startedN_other": {
     "message": "Started $1 downloads"
   },
   "nothingToDownload": {
@@ -288,10 +324,10 @@
     "message": "End here"
   },
   "trimFromNow": {
-    "message": "From where the video is:"
+    "message": "From this moment:"
   },
   "trimSecs": {
-    "message": "$1s"
+    "message": "$1 s"
   },
   "trimMins": {
     "message": "$1 min"
@@ -303,10 +339,10 @@
     "message": "Play the clip"
   },
   "trimPlayStart": {
-    "message": "Its start"
+    "message": "First 2 s"
   },
   "trimPlayEnd": {
-    "message": "Its end"
+    "message": "Last 2 s"
   },
   "trimSummary": {
     "message": "Clip $1"
@@ -331,6 +367,33 @@
   },
   "trimNoVideo": {
     "message": "There’s no video on this page to preview on"
+  },
+  "moveUp": {
+    "message": "Move up"
+  },
+  "moveDown": {
+    "message": "Move down"
+  },
+  "doneSome": {
+    "message": "Finished, but some downloads stopped"
+  },
+  "resetDir": {
+    "message": "Back to the default folder"
+  },
+  "subLangsHint": {
+    "message": "Language codes separated by commas, like ar,en"
+  },
+  "denoMissingHint": {
+    "message": "Without it YouTube may fail: run the installer again"
+  },
+  "confirmExample": {
+    "message": "This replaces your site rules with an example. Continue?"
+  },
+  "confirmAll": {
+    "message": "This starts $1 downloads. Continue?"
+  },
+  "someFailed": {
+    "message": "$1 couldn’t start"
   },
   "downloadClip": {
     "message": "Download clip"
@@ -444,7 +507,7 @@
     "message": "Saved ✓"
   },
   "jobLost": {
-    "message": "This download stopped when the browser or the helper closed. Press “Retry”."
+    "message": "This download stopped when the browser or the helper closed. Press “Try again”."
   },
   "jobStopped": {
     "message": "Stopped"
@@ -464,7 +527,19 @@
   "partN": {
     "message": "Part $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "1 file"
+  },
+  "filesN_two": {
+    "message": "2 files"
+  },
+  "filesN_few": {
+    "message": "$1 files"
+  },
+  "filesN_many": {
+    "message": "$1 files"
+  },
+  "filesN_other": {
     "message": "$1 files"
   },
   "noAudio": {
@@ -545,7 +620,19 @@
   "helperStep3": {
     "message": "3. Come back and hit Download"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "Hudhud saved you 1 video"
+  },
+  "supportTitle_two": {
+    "message": "Hudhud saved you 2 videos"
+  },
+  "supportTitle_few": {
+    "message": "Hudhud saved you $1 videos"
+  },
+  "supportTitle_many": {
+    "message": "Hudhud saved you $1 videos"
+  },
+  "supportTitle_other": {
     "message": "Hudhud saved you $1 videos"
   },
   "supportBody": {
@@ -941,11 +1028,14 @@
   "checkUpdates": {
     "message": "Check for updates"
   },
+  "checking": {
+    "message": "Checking…"
+  },
   "upToDate": {
     "message": "You have the latest version"
   },
   "updateFound": {
-    "message": "Version $1 is out. Open Hudhud and press “Update”."
+    "message": "Version $1 is out. Open Hudhud and press “Update now”."
   },
   "updateCheckFailed": {
     "message": "Couldn’t reach GitHub right now"
@@ -1014,7 +1104,7 @@
     "message": "Pin the icon next to the address bar"
   },
   "step1Body": {
-    "message": "Click the puzzle icon in your browser and pin Hudhud, so you can watch the crest rise."
+    "message": "Click the puzzle icon in your browser and pin Hudhud, so it’s always within reach."
   },
   "step2Title": {
     "message": "Install the helper (optional, needed for YouTube)"

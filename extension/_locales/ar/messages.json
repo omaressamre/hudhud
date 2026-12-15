@@ -137,7 +137,19 @@
   "removedOne": {
     "message": "اتمسح تحميل واحد"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "اتمسح تحميل واحد"
+  },
+  "removedN_two": {
+    "message": "اتمسح تحميلين"
+  },
+  "removedN_few": {
+    "message": "اتمسح $1 تحميلات"
+  },
+  "removedN_many": {
+    "message": "اتمسح $1 تحميل"
+  },
+  "removedN_other": {
     "message": "اتمسح $1 تحميل"
   },
   "undo": {
@@ -194,8 +206,8 @@
   "clearAll": {
     "message": "امسح كل التحميلات"
   },
-  "checking": {
-    "message": "بيدوّر…"
+  "checkingUpdates": {
+    "message": "بدوّر على تحديث…"
   },
   "selectedN": {
     "message": "اخترت $1"
@@ -227,7 +239,19 @@
   "errCantPause": {
     "message": "التحميل ده مينفعش يتوقف مؤقتاً"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "لقيت فيديو واحد"
+  },
+  "videosFound_two": {
+    "message": "لقيت فيديوهين"
+  },
+  "videosFound_few": {
+    "message": "لقيت $1 فيديوهات"
+  },
+  "videosFound_many": {
+    "message": "لقيت $1 فيديو"
+  },
+  "videosFound_other": {
     "message": "لقيت $1 فيديو"
   },
   "downloadAll": {
@@ -242,8 +266,20 @@
   "downloadAllMp3": {
     "message": "حمّل الكل MP3"
   },
-  "startedN": {
-    "message": "بدأ تحميل $1"
+  "startedN_one": {
+    "message": "بدأ تحميل واحد"
+  },
+  "startedN_two": {
+    "message": "بدأ تحميلين"
+  },
+  "startedN_few": {
+    "message": "بدأ $1 تحميلات"
+  },
+  "startedN_many": {
+    "message": "بدأ $1 تحميل"
+  },
+  "startedN_other": {
+    "message": "بدأ $1 تحميل"
   },
   "nothingToDownload": {
     "message": "مفيش فيديوهات ينفع تتحمّل"
@@ -288,13 +324,13 @@
     "message": "لحد هنا"
   },
   "trimFromNow": {
-    "message": "من مكان الفيديو:"
+    "message": "من اللحظة دي:"
   },
   "trimSecs": {
-    "message": "$1 ث"
+    "message": "$1 ثانية"
   },
   "trimMins": {
-    "message": "$1 د"
+    "message": "$1 دقيقة"
   },
   "trimNow": {
     "message": "دلوقتي"
@@ -303,10 +339,10 @@
     "message": "شوف المقطع"
   },
   "trimPlayStart": {
-    "message": "أوله"
+    "message": "أول ثانيتين"
   },
   "trimPlayEnd": {
-    "message": "آخره"
+    "message": "آخر ثانيتين"
   },
   "trimSummary": {
     "message": "مقطع $1"
@@ -321,7 +357,7 @@
     "message": "المساعد عندك قديم ومش بيعرف يقص. حدّثه الأول (الإعدادات ← المساعد) وجرب تاني"
   },
   "trimReload": {
-    "message": "عشان البريفيو اشتغل، اعمل ريفريش للصفحة مرة"
+    "message": "عشان البريفيو يشتغل، اعمل ريفرش للصفحة مرة واحدة"
   },
   "trimOtherVideo": {
     "message": "الفيديو الشغال في الصفحة مش ده (يمكن إعلان)، فالبريفيو مش متاح دلوقتي"
@@ -331,6 +367,33 @@
   },
   "trimNoVideo": {
     "message": "مفيش فيديو في الصفحة دي أقدر أعمل عليه بريفيو"
+  },
+  "moveUp": {
+    "message": "قدّمه خطوة"
+  },
+  "moveDown": {
+    "message": "أخّره خطوة"
+  },
+  "doneSome": {
+    "message": "خلص اللي اتحمّل، بس فيه تحميلات وقفت"
+  },
+  "resetDir": {
+    "message": "رجّع الفولدر الافتراضي"
+  },
+  "subLangsHint": {
+    "message": "اكتب أكواد اللغات بفاصلة، زي ar,en"
+  },
+  "denoMissingHint": {
+    "message": "من غيره يوتيوب ممكن يفشل: شغّل المثبّت تاني"
+  },
+  "confirmExample": {
+    "message": "ده هيبدّل قواعد المواقع بتاعتك بمثال. تكمّل؟"
+  },
+  "confirmAll": {
+    "message": "هيبدأ $1 تحميل. تكمّل؟"
+  },
+  "someFailed": {
+    "message": "$1 ما بدأش"
   },
   "downloadClip": {
     "message": "حمّل المقطع"
@@ -464,7 +527,19 @@
   "partN": {
     "message": "جزء $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "ملف واحد"
+  },
+  "filesN_two": {
+    "message": "ملفين"
+  },
+  "filesN_few": {
+    "message": "$1 ملفات"
+  },
+  "filesN_many": {
+    "message": "$1 ملف"
+  },
+  "filesN_other": {
     "message": "$1 ملف"
   },
   "noAudio": {
@@ -545,7 +620,19 @@
   "helperStep3": {
     "message": "٣. ارجع هنا ودوس حمّل"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "هدهد حمّلك فيديو واحد"
+  },
+  "supportTitle_two": {
+    "message": "هدهد حمّلك فيديوهين"
+  },
+  "supportTitle_few": {
+    "message": "هدهد حمّلك $1 فيديوهات"
+  },
+  "supportTitle_many": {
+    "message": "هدهد حمّلك $1 فيديو"
+  },
+  "supportTitle_other": {
     "message": "هدهد حمّلك $1 فيديو"
   },
   "supportBody": {
@@ -941,11 +1028,14 @@
   "checkUpdates": {
     "message": "تحقق من التحديثات"
   },
+  "checking": {
+    "message": "بيدوّر…"
+  },
   "upToDate": {
     "message": "عندك آخر إصدار"
   },
   "updateFound": {
-    "message": "فيه إصدار جديد ($1). افتح هدهد ودوس «حدّث»."
+    "message": "فيه إصدار جديد ($1). افتح هدهد ودوس «حدّث دلوقتي»."
   },
   "updateCheckFailed": {
     "message": "مقدرتش أوصل لـGitHub دلوقتي"

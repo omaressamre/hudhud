@@ -92,7 +92,8 @@ async def main():
         check(dl and '-x' in dl and 'mp3' in dl and '--force-keyframes-at-cuts' not in dl and js[0].get('clip'), 'MP3 clip, fast cutting from the settings')
         await pop.wait_for_timeout(800)
         badges = await pop.eval_on_selector_all('.job .clipb', 'e=>e.map(x=>x.textContent)')
-        check(any('1:11.5' in b for b in badges) and any('0:30' in b for b in badges), 'job card badges:', badges)
+        # the popup reloaded (settings changed) and kept the clip that was picked: both are 1:11.5
+        check(len(badges) == 2 and all('1:11.5' in b for b in badges), 'job card badges (clip kept after reopening):', badges)
         await pop.screenshot(path=f'{SHOTS}/trim-done.png')
         # closing the panel puts the page's video back where the person left it (0:40, paused)
         await pop.locator('.trimp .link-btn').click(); await pop.wait_for_timeout(700)

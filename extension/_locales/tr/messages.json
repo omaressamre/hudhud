@@ -119,7 +119,10 @@
   "removedOne": {
     "message": "Bir indirme kaldırıldı"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "1 indirme kaldırıldı"
+  },
+  "removedN_other": {
     "message": "$1 indirme kaldırıldı"
   },
   "undo": {
@@ -176,8 +179,8 @@
   "clearAll": {
     "message": "Tüm indirmeleri temizle"
   },
-  "checking": {
-    "message": "Denetleniyor…"
+  "checkingUpdates": {
+    "message": "Güncellemeler denetleniyor…"
   },
   "selectedN": {
     "message": "$1 seçildi"
@@ -201,7 +204,7 @@
     "message": "Devam et"
   },
   "startNext": {
-    "message": "Sıradakini başlat"
+    "message": "Sıradaki olarak başlat"
   },
   "dragToReorder": {
     "message": "Sırayı değiştirmek için yukarı veya aşağı sürükleyin"
@@ -209,7 +212,10 @@
   "errCantPause": {
     "message": "Bu indirme duraklatılamaz"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "1 video bulundu"
+  },
+  "videosFound_other": {
     "message": "$1 video bulundu"
   },
   "downloadAll": {
@@ -224,7 +230,10 @@
   "downloadAllMp3": {
     "message": "Tümünü MP3 olarak indir"
   },
-  "startedN": {
+  "startedN_one": {
+    "message": "1 indirme başladı"
+  },
+  "startedN_other": {
     "message": "$1 indirme başladı"
   },
   "nothingToDownload": {
@@ -270,7 +279,7 @@
     "message": "Burada bitir"
   },
   "trimFromNow": {
-    "message": "Videonun olduğu yerden:"
+    "message": "Bu andan itibaren:"
   },
   "trimSecs": {
     "message": "$1 sn"
@@ -285,10 +294,10 @@
     "message": "Klibi oynat"
   },
   "trimPlayStart": {
-    "message": "Başını"
+    "message": "İlk 2 sn"
   },
   "trimPlayEnd": {
-    "message": "Sonunu"
+    "message": "Son 2 sn"
   },
   "trimSummary": {
     "message": "Klip $1"
@@ -300,19 +309,46 @@
     "message": "Bir saniye sonra"
   },
   "errHelperOld": {
-    "message": "Yardımcın klip kesmek için çok eski. Önce güncelle (Ayarlar → Yardımcı) ve tekrar dene"
+    "message": "Yardımcınız klip kesmek için çok eski. Önce güncelleyin (Ayarlar → Yardımcı) ve tekrar deneyin"
   },
   "trimReload": {
-    "message": "Önizleme için sayfayı bir kez yenile"
+    "message": "Önizleme için sayfayı bir kez yenileyin"
   },
   "trimOtherVideo": {
     "message": "Sayfada oynayan video bu değil (reklam mı?), şu an önizleme yok"
   },
   "trimBlocked": {
-    "message": "Tarayıcı oynatmayı engelledi: sayfadaki videoya bir kez tıkla ve tekrar dene"
+    "message": "Tarayıcı oynatmayı engelledi: sayfadaki videoya bir kez tıklayın ve tekrar deneyin"
   },
   "trimNoVideo": {
     "message": "Bu sayfada önizleme yapılacak video yok"
+  },
+  "moveUp": {
+    "message": "Yukarı taşı"
+  },
+  "moveDown": {
+    "message": "Aşağı taşı"
+  },
+  "doneSome": {
+    "message": "Bitti, ama bazı indirmeler durdu"
+  },
+  "resetDir": {
+    "message": "Varsayılan klasöre dön"
+  },
+  "subLangsHint": {
+    "message": "Virgülle ayrılmış dil kodları, örneğin tr,en"
+  },
+  "denoMissingHint": {
+    "message": "O olmadan YouTube başarısız olabilir: kurulumu yeniden çalıştırın"
+  },
+  "confirmExample": {
+    "message": "Bu, site kurallarınızı bir örnekle değiştirir. Devam edilsin mi?"
+  },
+  "confirmAll": {
+    "message": "$1 indirme başlayacak. Devam edilsin mi?"
+  },
+  "someFailed": {
+    "message": "$1 başlatılamadı"
   },
   "downloadClip": {
     "message": "Klibi indir"
@@ -446,7 +482,10 @@
   "partN": {
     "message": "Bölüm $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "1 dosya"
+  },
+  "filesN_other": {
     "message": "$1 dosya"
   },
   "noAudio": {
@@ -527,7 +566,10 @@
   "helperStep3": {
     "message": "3. Buraya dönüp İndir’e basın"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "Hudhud sizin için 1 video kaydetti"
+  },
+  "supportTitle_other": {
     "message": "Hudhud sizin için $1 video kaydetti"
   },
   "supportBody": {
@@ -922,6 +964,9 @@
   },
   "checkUpdates": {
     "message": "Güncellemeleri denetle"
+  },
+  "checking": {
+    "message": "Denetleniyor…"
   },
   "upToDate": {
     "message": "En son sürümü kullanıyorsunuz"

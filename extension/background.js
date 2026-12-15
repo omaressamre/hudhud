@@ -7,7 +7,7 @@ import { getEngine, engineStatus } from './engines/index.js';
 import { removeHeaderRule, addHeaderRule, ensureOffscreen, mediaUrlsOf } from './engines/browser.js';
 import { onNativeEvent, nativeInfo, request as nativeRequest, cookiesFor, cookieStoreFor, setNativeConfig, disconnectNative } from './engines/native.js';
 import { installer, IS_FIREFOX } from './lib/platform.js';
-import { initI18n, t, resolveLang } from './lib/i18n.js';
+import { initI18n, t, tn, resolveLang } from './lib/i18n.js';
 import { latestRelease } from './lib/config.js';
 import { formatDiagnostics, browserName } from './lib/diagnostics.js';
 import { friendlyError } from './lib/errors.js';
@@ -529,7 +529,7 @@ function showNotification(j) {
     type: 'basic',
     iconUrl: ok ? 'icons/notify-done.png' : 'icons/notify-error.png',
     title: ok ? t('notifDone') : t('notifFailed'),
-    message: ok ? (j.files > 1 ? `${name} (${t('filesN', j.files)})` : name) : `${name}\n${friendlyError(j.error, t, installer())}`.slice(0, 250),
+    message: ok ? (j.files > 1 ? `${name} (${tn('filesN', j.files)})` : name) : `${name}\n${friendlyError(j.error, t, installer())}`.slice(0, 250),
     priority: 0,
   };
   // Firefox rejects the buttons key (even when undefined), and throws synchronously

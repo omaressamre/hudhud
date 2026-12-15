@@ -50,6 +50,15 @@ assert.equal(Array.from(buildBaseName({ title: 'ا'.repeat(100) }, { maxLength: 
 assert.equal(buildBaseName({ title: '' }, {}, null), 'video');
 console.log('detect + naming tests passed');
 
+// ── string tables: a key written twice silently drops the first one
+for (const f of ['../scripts/strings.mjs', ...['es', 'fr', 'pt_BR', 'tr'].map((l) => `../scripts/i18n/${l}.mjs`)]) {
+  const seen = new Set();
+  for (const m of fs.readFileSync(HERE + f, 'utf8').matchAll(/^  ([A-Za-z0-9_]+):/gm)) {
+    assert.ok(!seen.has(m[1]), `${f}: "${m[1]}" is written twice`);
+    seen.add(m[1]);
+  }
+}
+
 // ── locales: same keys in every language, placeholders match
 const loc = (l) => JSON.parse(fs.readFileSync(HERE + `../extension/_locales/${l}/messages.json`, 'utf8'));
 const ar = loc('ar'), en = loc('en');

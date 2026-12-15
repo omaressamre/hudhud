@@ -119,7 +119,10 @@
   "removedOne": {
     "message": "Um download removido"
   },
-  "removedN": {
+  "removedN_one": {
+    "message": "1 download removido"
+  },
+  "removedN_other": {
     "message": "$1 downloads removidos"
   },
   "undo": {
@@ -176,8 +179,8 @@
   "clearAll": {
     "message": "Limpar todos os downloads"
   },
-  "checking": {
-    "message": "Procurando…"
+  "checkingUpdates": {
+    "message": "Procurando atualizações…"
   },
   "selectedN": {
     "message": "$1 selecionados"
@@ -209,7 +212,10 @@
   "errCantPause": {
     "message": "Este download não pode ser pausado"
   },
-  "videosFound": {
+  "videosFound_one": {
+    "message": "1 vídeo encontrado"
+  },
+  "videosFound_other": {
     "message": "$1 vídeos encontrados"
   },
   "downloadAll": {
@@ -224,7 +230,10 @@
   "downloadAllMp3": {
     "message": "Baixar tudo em MP3"
   },
-  "startedN": {
+  "startedN_one": {
+    "message": "1 download iniciado"
+  },
+  "startedN_other": {
     "message": "$1 downloads iniciados"
   },
   "nothingToDownload": {
@@ -270,7 +279,7 @@
     "message": "Terminar aqui"
   },
   "trimFromNow": {
-    "message": "De onde o vídeo está:"
+    "message": "A partir deste momento:"
   },
   "trimSecs": {
     "message": "$1 s"
@@ -285,10 +294,10 @@
     "message": "Ver o trecho"
   },
   "trimPlayStart": {
-    "message": "O início"
+    "message": "Primeiros 2 s"
   },
   "trimPlayEnd": {
-    "message": "O fim"
+    "message": "Últimos 2 s"
   },
   "trimSummary": {
     "message": "Trecho $1"
@@ -313,6 +322,33 @@
   },
   "trimNoVideo": {
     "message": "Não há vídeo nesta página para a prévia"
+  },
+  "moveUp": {
+    "message": "Mover para cima"
+  },
+  "moveDown": {
+    "message": "Mover para baixo"
+  },
+  "doneSome": {
+    "message": "Concluído, mas alguns downloads pararam"
+  },
+  "resetDir": {
+    "message": "Voltar à pasta padrão"
+  },
+  "subLangsHint": {
+    "message": "Códigos de idioma separados por vírgula, como pt,en"
+  },
+  "denoMissingHint": {
+    "message": "Sem ele o YouTube pode falhar: rode o instalador de novo"
+  },
+  "confirmExample": {
+    "message": "Isso substitui suas regras de sites por um exemplo. Continuar?"
+  },
+  "confirmAll": {
+    "message": "Serão iniciados $1 downloads. Continuar?"
+  },
+  "someFailed": {
+    "message": "$1 não puderam começar"
   },
   "downloadClip": {
     "message": "Baixar trecho"
@@ -446,7 +482,10 @@
   "partN": {
     "message": "Parte $1"
   },
-  "filesN": {
+  "filesN_one": {
+    "message": "1 arquivo"
+  },
+  "filesN_other": {
     "message": "$1 arquivos"
   },
   "noAudio": {
@@ -527,7 +566,10 @@
   "helperStep3": {
     "message": "3. Volte aqui e clique em Baixar"
   },
-  "supportTitle": {
+  "supportTitle_one": {
+    "message": "O Hudhud já salvou 1 vídeo para você"
+  },
+  "supportTitle_other": {
     "message": "O Hudhud já salvou $1 vídeos para você"
   },
   "supportBody": {
@@ -922,6 +964,9 @@
   },
   "checkUpdates": {
     "message": "Procurar atualizações"
+  },
+  "checking": {
+    "message": "Procurando…"
   },
   "upToDate": {
     "message": "Você tem a versão mais recente"

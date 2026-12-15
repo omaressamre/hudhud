@@ -76,10 +76,31 @@
       watched = v;
     };
     const jump = (v, t) => { if (Math.abs(v.currentTime - t) > 0.05) { ourSeek = true; v.currentTime = Math.max(0, t); } };
+    // While the clip panel is open the popup holds a connection; when it goes (the popup closed, or
+    // the panel closed) the video goes back to where the person left it, if Hudhud moved it.
+    let back = null, touched = false;
+    chrome.runtime.onConnect.addListener((port) => {
+      if (port.name !== 'hh-trim') return;
+      port.onMessage.addListener((m) => {
+        const v = mainVideo();
+        if (m.arm && v) { back = { v, t: v.currentTime, paused: v.paused }; touched = false; }
+        if (m.restore) restore();
+      });
+      port.onDisconnect.addListener(restore);
+    });
+    function restore() {
+      if (back && touched) {
+        stopAt = null;
+        jump(back.v, back.t);
+        if (back.paused) back.v.pause(); else back.v.play()?.catch?.(() => {});
+      }
+      back = null; touched = false;
+    }
     const videoCmd = async (m) => {
       const v = mainVideo();
       if (!v) return { ok: false, href: location.href };
       watch(v);
+      if (m.op === 'seek' || m.op === 'play') touched = true;
       let blocked = false;
       if (m.op === 'seek') { stopAt = null; jump(v, m.t); if (m.pause) v.pause(); else if (m.play) await v.play().catch(() => { blocked = true; }); }
       if (m.op === 'play') {
