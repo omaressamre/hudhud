@@ -83,7 +83,7 @@ section:empty { display: none; }
 .job { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: var(--hh-bg-card); }
 .job.err { background: var(--hh-bg-danger); }
 .job .r1, .job .r2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.job .name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.job .name { unicode-bidi: plaintext; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .job .act { flex: none; width: 28px; height: 28px; border-radius: 10px; border: 0; background: var(--hh-bg-surface); color: var(--hh-text-secondary); display: grid; place-items: center; cursor: pointer; }
 .job .act svg { width: 15px; height: 15px; }
 .job .act.retry { color: var(--hh-accent-primary); }
