@@ -8,6 +8,24 @@ permissions:
   contents: read
 
 jobs:
+  # The release signing key is in the repository's secrets and matches helper/signing.go (a tiny job of
+  # its own: the key never reaches a job that runs tests or other code). Only on pushes to main.
+  signing-key:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Sign a test file and check the signature
+        env:
+          HUDHUD_SIGNING_KEY: ${{ secrets.HUDHUD_SIGNING_KEY }}
+        run: |
+          echo "hudhud signing check $GITHUB_SHA" > "$RUNNER_TEMP/t.txt"
+          node scripts/sign-sums.mjs "$RUNNER_TEMP/t.txt" > "$RUNNER_TEMP/t.sig"
+          node scripts/sign-sums.mjs --verify "$RUNNER_TEMP/t.txt" "$RUNNER_TEMP/t.sig"
+
   check:
     runs-on: ubuntu-latest
     steps:
