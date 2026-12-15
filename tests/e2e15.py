@@ -73,7 +73,7 @@ async def main():
         closed = await pop4.evaluate("document.querySelector('#menu').hidden")
         print('  quality list on scroll: open', opened, '→ closed', closed); fails += not (opened and closed)
         # a page with no video at all: nothing starts, just "no video"
-        open('/home/claude/hudhud/tests/.fixtures/site/novideo.html', 'w').write('<!doctype html><title>Just text</title><p>No video here.</p>')
+        open(os.path.join(os.environ.get('HH_SITE') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '.fixtures', 'site'), 'novideo.html'), 'w').write('<!doctype html><title>Just text</title><p>No video here.</p>')
         u3 = 'http://127.0.0.1:8765/novideo.html?fail=1'; pg3 = await ctx.new_page(); await pg3.goto(u3); await pg3.wait_for_timeout(1500)
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         await sw.evaluate(f"(async()=>{{const t=(await chrome.tabs.query({{url:'{u3}'}}))[0]; await hhShortcut(t)}})()"); await o.wait_for_timeout(800)

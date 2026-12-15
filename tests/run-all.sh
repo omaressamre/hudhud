@@ -48,7 +48,8 @@ if ls dist/hudhud-v*-linux.zip >/dev/null 2>&1; then
   for h in fh2 fh4; do
     rm -rf "/tmp/$h" "/tmp/inst-$h"; mkdir -p "/tmp/$h" "/tmp/inst-$h"
     unzip -q "$(ls dist/hudhud-v*-linux.zip | tail -1)" -d "/tmp/inst-$h"
-    ( cd "$(dirname "$(find "/tmp/inst-$h" -name install.sh | head -1)")" && HOME="/tmp/$h" bash install.sh </dev/null >"/tmp/inst-$h.log" 2>&1 )
+    ( cd "$(dirname "$(find "/tmp/inst-$h" -name install.sh | head -1)")" && HOME="/tmp/$h" bash install.sh </dev/null >"/tmp/inst-$h.log" 2>&1 ) \
+      || { echo "install into /tmp/$h failed:"; tail -25 "/tmp/inst-$h.log"; }
   done
   python3 tests/e2e_check.py
 else
