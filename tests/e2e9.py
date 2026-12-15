@@ -8,7 +8,7 @@ shutil.copy(os.environ.get('HH_INSTALL_HOME','/tmp/fh2')+'/.config/google-chrome
 env = {k:v for k,v in os.environ.items() if 'proxy' not in k.lower()}; env['HOME'] = os.environ.get('HH_INSTALL_HOME','/tmp/fh2')
 async def main():
   async with async_playwright() as p:
-    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path='/usr/bin/google-chrome', headless=True, env=env,
+    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path=__import__('common').CHROME, headless=True, env=env,
       args=['--headless=new', '--no-proxy-server', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5); ext=sw.url.split('/')[2]

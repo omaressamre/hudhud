@@ -22,7 +22,7 @@ async def run(with_host):
     prof = f'/tmp/hh-st-{with_host}'; shutil.rmtree(prof, ignore_errors=True); os.makedirs(prof + '/NativeMessagingHosts')
     if with_host:
       json.dump({"name": "com.hudhud.helper", "description": "x", "path": HOST, "type": "stdio", "allowed_origins": ["chrome-extension://gdcallopdofegjbibhflneideofehmpk/"]}, open(prof + '/NativeMessagingHosts/com.hudhud.helper.json', 'w'))
-    ctx = await p.chromium.launch_persistent_context(prof, executable_path='/usr/bin/google-chrome', headless=True, env=env,
+    ctx = await p.chromium.launch_persistent_context(prof, executable_path=__import__('common').CHROME, headless=True, env=env,
       args=['--headless=new', '--no-proxy-server', '--host-resolver-rules=MAP www.youtube.com 127.0.0.1, MAP i.ytimg.com 127.0.0.1', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5); ext = sw.url.split('/')[2]

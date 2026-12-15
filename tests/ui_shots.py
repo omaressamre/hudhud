@@ -8,7 +8,7 @@ os.makedirs(OUT, exist_ok=True)
 async def main():
   async with async_playwright() as p:
     prof = '/tmp/hh-ui-prof'; shutil.rmtree(prof, ignore_errors=True)
-    ctx = await p.chromium.launch_persistent_context(prof, executable_path='/usr/bin/google-chrome', headless=True,
+    ctx = await p.chromium.launch_persistent_context(prof, executable_path=__import__('common').CHROME, headless=True,
       args=['--headless=new', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5)

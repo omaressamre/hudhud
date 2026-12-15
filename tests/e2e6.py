@@ -6,7 +6,7 @@ shutil.rmtree(PROFILE, ignore_errors=True); shutil.rmtree(DL, ignore_errors=True
 def md5(f, sel): return [l.split(',')[-1].strip() for l in subprocess.run(['ffmpeg','-v','error','-i',f,'-map',sel,'-f','framemd5','-'],capture_output=True,text=True).stdout.splitlines() if l and not l.startswith('#')]
 async def main():
   async with async_playwright() as p:
-    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path='/usr/bin/google-chrome', headless=True, accept_downloads=True, downloads_path=DL,
+    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path=__import__('common').CHROME, headless=True, accept_downloads=True, downloads_path=DL,
       args=['--headless=new', '--no-proxy-server', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5); ext=sw.url.split('/')[2]

@@ -10,7 +10,7 @@ json.dump({"name": "com.hudhud.helper", "description": "x", "path": HOST, "type"
 async def main():
     fails = 0
     async with async_playwright() as p:
-        ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path='/usr/bin/google-chrome', headless=True, env=env,
+        ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path=__import__('common').CHROME, headless=True, env=env,
             args=['--headless=new', '--no-proxy-server', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
         sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
         await asyncio.sleep(1.5); ext = sw.url.split('/')[2]

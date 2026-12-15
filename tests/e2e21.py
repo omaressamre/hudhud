@@ -21,7 +21,7 @@ async def main():
         nonlocal fails
         print(' ', 'ok ' if ok else 'FAIL', *msg); fails += not ok
     async with async_playwright() as p:
-        ctx = await p.chromium.launch_persistent_context(P, executable_path='/usr/bin/google-chrome', headless=True, env=env,
+        ctx = await p.chromium.launch_persistent_context(P, executable_path=__import__('common').CHROME, headless=True, env=env,
             args=['--headless=new', '--no-proxy-server', '--autoplay-policy=no-user-gesture-required', '--host-resolver-rules=MAP www.youtube.com 127.0.0.1', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'])
         sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
         await asyncio.sleep(1.5); ext = sw.url.split('/')[2]

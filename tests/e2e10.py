@@ -53,7 +53,7 @@ env['HOME'] = HOME; env['HUDHUD_RELEASE_API'] = f'http://127.0.0.1:{PORT}/latest
 
 async def main():
   async with async_playwright() as p:
-    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path='/usr/bin/google-chrome', headless=True, env=env,
+    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path=__import__('common').CHROME, headless=True, env=env,
       args=['--headless=new', '--no-proxy-server', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'], viewport={'width': 420, 'height': 700})
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5); ext = sw.url.split('/')[2]

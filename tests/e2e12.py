@@ -15,7 +15,7 @@ def last_args():
     return json.load(open(fs[-1])) if fs else []
 async def run(p, helper):
     path = '/tmp/vs-prof12' + ('h' if helper else 'n'); profile(path, helper)
-    ctx = await p.chromium.launch_persistent_context(path, executable_path='/usr/bin/google-chrome', headless=True, env=env, args=ARGS)
+    ctx = await p.chromium.launch_persistent_context(path, executable_path=__import__('common').CHROME, headless=True, env=env, args=ARGS)
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     await asyncio.sleep(1.5); ext = sw.url.split('/')[2]
     fails = 0

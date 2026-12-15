@@ -5,7 +5,7 @@ EXT=EXT_PATH; DL='/tmp/vs-dl'; PROFILE='/tmp/vs-prof'
 shutil.rmtree(PROFILE, ignore_errors=True); shutil.rmtree(DL, ignore_errors=True); os.makedirs(DL)
 async def main():
   async with async_playwright() as p:
-    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path='/usr/bin/google-chrome', headless=True,
+    ctx = await p.chromium.launch_persistent_context(PROFILE, executable_path=__import__('common').CHROME, headless=True,
       args=['--headless=new', f'--disable-extensions-except={EXT}', f'--load-extension={EXT}'], accept_downloads=True, downloads_path=DL)
     sw = ctx.service_workers[0] if ctx.service_workers else await ctx.wait_for_event('serviceworker')
     ext_id = sw.url.split('/')[2]; print('ext id', ext_id)

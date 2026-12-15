@@ -74,7 +74,9 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install playwright==1.63.0
-          google-chrome --version
+          python -m playwright install --with-deps chromium
+          echo "HH_CHROME=$(python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')" >> "$GITHUB_ENV"
+          sudo chmod a+w /etc/hosts  # two tests map test domains (fbcdn, cdninstagram) to the local server
       - name: Fixtures (≈60 MB of test media, made here)
         run: tests/fixtures/gen.sh --full
       - name: Build (the install tests use the Linux bundle)
