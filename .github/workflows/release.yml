@@ -11,6 +11,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # a manual release only from main (a tag push is checked against the versions below)
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,7 +34,7 @@ jobs:
       - name: Release notes from CHANGELOG.md (fails when the version has no section)
         run: node scripts/changelog.mjs "$TAG" > "$RUNNER_TEMP/notes.md"
       - name: Fonts tooling
-        run: pip install fonttools brotli
+        run: pip install fonttools==4.69.1 brotli==1.2.1
       - run: tests/run-all.sh
       - run: scripts/build.sh
       - name: Sign the Firefox add-on (unlisted, needs AMO_JWT_ISSUER / AMO_JWT_SECRET)
@@ -51,7 +53,7 @@ jobs:
           if [ "$rc" = 0 ]; then ok=1; fi
           if [ "$rc" = 3 ]; then echo "::warning::Mozilla is still reviewing the Firefox add-on $TAG. When it's approved run Actions → Firefox add-on."; fi
           [ "$rc" = 0 ] || [ "$rc" = 3 ] || for try in 1 2 3; do
-            if npx --yes web-ext@8 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
+            if npx --yes web-ext@8.10.0 sign --channel=unlisted --source-dir dist/firefox --artifacts-dir dist/ff \
                  --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" --approval-timeout 600000 2>&1 | tee "$RUNNER_TEMP/sign.log"; then ok=1; break; fi
             if grep -q "Approval: timeout" "$RUNNER_TEMP/sign.log"; then
               echo "::warning::Mozilla is reviewing the Firefox add-on $TAG. When it's approved run Actions → Firefox add-on."; break
@@ -64,13 +66,17 @@ jobs:
             node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
             ( cd dist && sha256sum "hudhud-$TAG-firefox.xpi" >> SHA256SUMS.txt )
           fi
+      - name: Sign the checksums (the helper installs only signed updates)
+        env:
+          HUDHUD_SIGNING_KEY: ${{ secrets.HUDHUD_SIGNING_KEY }}
+        run: node scripts/sign-sums.mjs dist/SHA256SUMS.txt > dist/SHA256SUMS.txt.sig
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
           extra=(dist/*.xpi); [ -f dist/updates.json ] && extra+=(dist/updates.json)
-          node scripts/latest-json.mjs "$TAG" "$RUNNER_TEMP/notes.md" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt > dist/latest.json
-          gh release create "$TAG" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/latest.json \
+          node scripts/latest-json.mjs "$TAG" "$RUNNER_TEMP/notes.md" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig > dist/latest.json
+          gh release create "$TAG" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig dist/latest.json \
             --target "$GITHUB_SHA" --title "Hudhud $TAG" --notes-file "$RUNNER_TEMP/notes.md"
           gh workflow run pages.yml --ref main

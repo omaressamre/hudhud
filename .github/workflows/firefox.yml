@@ -25,6 +25,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          HUDHUD_SIGNING_KEY: ${{ secrets.HUDHUD_SIGNING_KEY }}
           TAG_IN: ${{ inputs.tag }}
         run: |
           TAG="${TAG_IN:-v$(node -p 'require("./extension/manifest.json").version')}"
@@ -35,11 +36,13 @@ jobs:
           node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
           gh release download "$TAG" --pattern SHA256SUMS.txt -D dist
           ( cd dist && grep -v -- '-firefox.xpi' SHA256SUMS.txt > s.txt; sha256sum "hudhud-$TAG-firefox.xpi" >> s.txt; mv s.txt SHA256SUMS.txt )
+          # the checksums changed: sign them again (helpers refuse checksums without a matching signature)
+          node scripts/sign-sums.mjs dist/SHA256SUMS.txt > dist/SHA256SUMS.txt.sig
           # latest.json lists the release's files: add the add-on to it
           gh release download "$TAG" --pattern latest.json -D dist 2>/dev/null && node -e '
             const fs = require("fs"), f = "dist/latest.json", j = JSON.parse(fs.readFileSync(f));
-            for (const name of [process.argv[1], "updates.json"]) if (!j.assets.some((a) => a.name === name))
+            for (const name of [process.argv[1], "updates.json", "SHA256SUMS.txt.sig"]) if (!j.assets.some((a) => a.name === name))
               j.assets.push({ name, browser_download_url: `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${j.tag}/${name}` });
             fs.writeFileSync(f, JSON.stringify(j, null, 2));' "hudhud-$TAG-firefox.xpi"
-          gh release upload "$TAG" "dist/hudhud-$TAG-firefox.xpi" dist/updates.json dist/SHA256SUMS.txt $( [ -f dist/latest.json ] && echo dist/latest.json ) --clobber
+          gh release upload "$TAG" "dist/hudhud-$TAG-firefox.xpi" dist/updates.json dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig $( [ -f dist/latest.json ] && echo dist/latest.json ) --clobber
           gh workflow run pages.yml --ref main

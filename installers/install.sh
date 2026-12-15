@@ -128,9 +128,12 @@ HELPER_SRC="$SRC/bin/hudhud-helper-$OSN-$ARCH"
 [ -f "$HELPER_SRC" ] || die "the helper binary is not in this folder ($HELPER_SRC).
   This looks like the source code. Download hudhud-vX.Y.Z-$( [ "$OSN" = darwin ] && echo macos || echo linux ).zip from
   https://github.com/omaressamre/hudhud/releases/latest, unzip it and run the installer from there."
-pkill -f "$DEST/hudhud-helper" 2>/dev/null || true
-cp -f "$HELPER_SRC" "$DEST/hudhud-helper" || die "can't copy the helper"
-chmod +x "$DEST/hudhud-helper"
+# Copy next to it, then move into place: a new file, not the old one overwritten. A helper that's
+# running keeps going (its downloads finish), the next start uses the new one, and macOS on Apple
+# chips doesn't kill a signed program whose file changed under it.
+cp -f "$HELPER_SRC" "$DEST/.hudhud-helper.new" || die "can't copy the helper"
+chmod +x "$DEST/.hudhud-helper.new"
+mv -f "$DEST/.hudhud-helper.new" "$DEST/hudhud-helper" || die "can't install the helper"
 unquarantine "$DEST/hudhud-helper"
 ok "$DEST/hudhud-helper"
 
@@ -142,6 +145,13 @@ if works "$YT" --version; then
 else
   rm -f "$YT"
   fetch "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YT_FILE" "$YT" "yt-dlp"
+  # yt-dlp publishes the checksum of every file: a download that doesn't match is thrown away
+  if fetch "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS" "$CACHE/yt-dlp.sums" "yt-dlp checksums" soft; then
+    want="$(awk -v f="$YT_FILE" '$2 == f {print $1}' "$CACHE/yt-dlp.sums")"
+    have="$( (sha256sum "$YT" 2>/dev/null || shasum -a 256 "$YT") | awk '{print $1}')"
+    if [ -n "$want" ] && [ "$want" != "$have" ]; then rm -f "$YT" "$CACHE/yt-dlp.sums"; die "yt-dlp download is damaged (checksum). Run the installer again."; fi
+    rm -f "$CACHE/yt-dlp.sums"
+  fi
   chmod +x "$YT"; unquarantine "$YT"
 fi
 works "$YT" --version || die "yt-dlp does not run"

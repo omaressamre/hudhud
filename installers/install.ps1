@@ -198,9 +198,16 @@ try {
         $script:NoExe = $true
         throw "hudhud-helper.exe is not in this folder."
     }
-    Get-Process -Name 'hudhud-helper' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 300
+    # A running helper can't be overwritten, but it can be moved aside: it keeps working (its
+    # downloads finish) and the next start uses the new one. Only Hudhud's own copy is touched.
     $exe = Join-Path $Dest 'hudhud-helper.exe'
+    if (Test-Path $exe) {
+        Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
+        try { Move-Item $exe "$exe.old" -Force -ErrorAction Stop } catch {
+            Get-Process -Name 'hudhud-helper' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 300
+        }
+    }
     Copy-Item $exeSrc $exe -Force
     Unblock-File $exe -ErrorAction SilentlyContinue
     Ok $exe
@@ -215,6 +222,15 @@ try {
     } else {
         Remove-Item $yt -Force -ErrorAction SilentlyContinue
         Get-File $YtUrl $yt 'yt-dlp'
+        # yt-dlp publishes the checksum of every file: a download that doesn't match is thrown away
+        $sums = Join-Path $Cache 'yt-dlp.sums'
+        try {
+            Get-File 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS' $sums 'yt-dlp checksums'
+            $want = (Get-Content $sums | Where-Object { $_ -match '\s+yt-dlp\.exe$' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
+            $have = (Get-FileHash $yt -Algorithm SHA256).Hash
+            Remove-Item $sums -Force -ErrorAction SilentlyContinue
+            if ($want -and $want.ToUpper() -ne $have.ToUpper()) { Remove-Item $yt -Force; throw 'yt-dlp download is damaged (checksum). Run install.bat again.' }
+        } catch { if ("$_" -match 'checksum') { throw } else { Info 'could not check yt-dlp''s checksum (continuing)' } }
         Unblock-File $yt -ErrorAction SilentlyContinue
     }
     if (-not (Test-Exe $yt '--version')) { throw 'yt-dlp.exe does not run (antivirus?)' }

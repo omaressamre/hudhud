@@ -44,7 +44,8 @@ var (
 )
 
 func init() {
-	if v := os.Getenv("HUDHUD_RELEASE_API"); v != "" { // tests only
+	// tests only: a release served from this computer (never another address)
+	if v := os.Getenv("HUDHUD_RELEASE_API"); v != "" && localTestServer(v) {
 		releaseAPI = v
 	}
 }
@@ -255,25 +256,6 @@ func unzipUpdate(zipPath, extDir, binPath string, needExt bool) error {
 	return nil
 }
 
-// copyTree copies every file of src over dst (used when the folder can't be renamed on Windows).
-func copyTree(src, dst string) error {
-	return filepath.Walk(src, func(p string, fi os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(src, p)
-		t := filepath.Join(dst, rel)
-		if fi.IsDir() {
-			return os.MkdirAll(t, 0o755)
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(t, b, 0o644)
-	})
-}
-
 // cleanupOldUpdate removes leftovers of a previous update (called at start).
 func cleanupOldUpdate() {
 	dir := installDir()
@@ -302,8 +284,15 @@ func selfUpdate(helperOnly bool) (map[string]any, error) {
 		return nil, fmt.Errorf("%s: %v", tr("مقدرتش أوصل لـGitHub", "couldn't reach GitHub"), err)
 	}
 	latest := strings.TrimPrefix(rel.Tag, "v")
+	if !newerVersion(latest, Version) { // never "update" to the same or an older version
+		return nil, errors.New(tr("عندك آخر إصدار", "you already have the latest version"))
+	}
 	pkgName, zipURL := rel.packageAsset()
 	sumsURL := rel.asset("SHA256SUMS.txt")
+	sigURL := rel.asset("SHA256SUMS.txt.sig")
+	if sigURL == "" {
+		return nil, errors.New(tr("الإصدار ده مش موقّع، فمش هثبّته", "this release isn't signed, so it won't be installed"))
+	}
 	if zipURL == "" || sumsURL == "" {
 		return nil, errors.New(tr("الإصدار ده مفيهوش ملف لنظامك", "this release has no package for your system"))
 	}
@@ -319,6 +308,14 @@ func selfUpdate(helperOnly bool) (map[string]any, error) {
 	if _, err := fetchTo(sumsURL, filepath.Join(work, "SHA256SUMS.txt")); err != nil {
 		return nil, err
 	}
+	if _, err := fetchTo(sigURL, filepath.Join(work, "SHA256SUMS.txt.sig")); err != nil {
+		return nil, err
+	}
+	sums, _ := os.ReadFile(filepath.Join(work, "SHA256SUMS.txt"))
+	sig, _ := os.ReadFile(filepath.Join(work, "SHA256SUMS.txt.sig"))
+	if !signedBy(releaseKey(), sums, string(sig)) {
+		return nil, errors.New(tr("توقيع التحديث مش سليم، فمش هثبّته", "the update's signature doesn't match, so it won't be installed"))
+	}
 	zipPath := filepath.Join(work, pkgName)
 	got, err := fetchTo(zipURL, zipPath)
 	if err != nil {
@@ -333,12 +330,40 @@ func selfUpdate(helperOnly bool) (map[string]any, error) {
 	if err := unzipUpdate(zipPath, newExt, newBin, !helperOnly); err != nil {
 		return nil, err
 	}
+	res, err := swapHelper(newBin, latest)
+	if err != nil {
+		return nil, err
+	}
 	if !helperOnly {
 		if err := swapExtension(dir, newExt, id); err != nil {
+			undoHelper() // never a new helper with the old extension
 			return nil, err
 		}
 	}
-	return swapHelper(newBin, latest)
+	return res, nil
+}
+
+// undoHelper puts the previous helper back after a half-finished update
+func undoHelper() {
+	exe := exePath()
+	if _, err := os.Stat(exe + ".old"); err != nil {
+		return
+	}
+	os.Remove(exe + ".new-failed")
+	retryRename(exe, exe+".new-failed")
+	retryRename(exe+".old", exe)
+}
+
+// retryRename: Windows can hold a just-written file for a moment (antivirus scanning it)
+func retryRename(from, to string) error {
+	var err error
+	for i := 0; i < 8; i++ {
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+		time.Sleep(time.Duration(i+1) * 150 * time.Millisecond)
+	}
+	return err
 }
 
 // swapExtension replaces <dir>/extension with newExt (stamped with the install id).
@@ -351,15 +376,16 @@ func swapExtension(dir, newExt, id string) error {
 	ext := filepath.Join(dir, "extension")
 	old := filepath.Join(dir, "extension.old")
 	os.RemoveAll(old)
-	if err := os.Rename(ext, old); err == nil {
-		if err := os.Rename(newExt, ext); err != nil {
-			os.Rename(old, ext)
-			return err
-		}
-		os.RemoveAll(old)
-	} else if err := copyTree(newExt, ext); err != nil {
+	if err := retryRename(ext, old); err != nil {
+		// Windows can keep the folder open while the browser uses it: then nothing is half-replaced,
+		// the update just says so and can be tried again
+		return fmt.Errorf("%s: %v", tr("مقدرتش أبدّل فولدر الإضافة (اقفل المتصفح وجرب تاني)", "couldn't replace the extension folder (close the browser and try again)"), err)
+	}
+	if err := retryRename(newExt, ext); err != nil {
+		retryRename(old, ext)
 		return err
 	}
+	os.RemoveAll(old)
 	return nil
 }
 
@@ -367,17 +393,15 @@ func swapExtension(dir, newExt, id string) error {
 func swapHelper(newBin, latest string) (map[string]any, error) {
 	exe := exePath()
 	os.Remove(exe + ".old")
-	if err := os.Rename(exe, exe+".old"); err != nil {
+	if err := retryRename(exe, exe+".old"); err != nil {
 		return nil, err
 	}
-	if err := os.Rename(newBin, exe); err != nil {
-		os.Rename(exe+".old", exe)
+	if err := retryRename(newBin, exe); err != nil {
+		retryRename(exe+".old", exe)
 		return nil, err
 	}
 	os.Chmod(exe, 0o755)
-	if runtime.GOOS != "windows" {
-		os.Remove(exe + ".old")
-	}
+	// the .old copy stays until the next start (cleanupOldUpdate), so a failed extension swap can undo this
 	log.Printf("self-update %s -> %s", Version, latest)
 	return map[string]any{"version": latest}, nil
 }

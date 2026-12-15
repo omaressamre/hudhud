@@ -27,7 +27,7 @@ node tests/unit.mjs
 pass "unit"
 
 # 4) helper
-( cd helper && go test ./... && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && go build -o /tmp/hhhost/hudhud-helper . )
+( cd helper && go test -race ./... && go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./... && go build -o /tmp/hhhost/hudhud-helper . )
 pass "helper"
 
 [[ "${1:-}" == "--full" ]] || exit 0
@@ -43,7 +43,16 @@ SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 sleep 1
 python3 tests/isoseg.py
-for t in e2e e2e2 e2e3 e2e4 e2e5 e2e6 e2e7 e2e8 e2e11 e2e12 e2e13 e2e14 e2e15; do
-  echo "── $t"; timeout 300 python3 "tests/$t.py"
-done
+# the install and one-click-update tests need a fresh install from the built Linux bundle
+if ls dist/hudhud-v*-linux.zip >/dev/null 2>&1; then
+  for h in fh2 fh4; do
+    rm -rf "/tmp/$h" "/tmp/inst-$h"; mkdir -p "/tmp/$h" "/tmp/inst-$h"
+    unzip -q "$(ls dist/hudhud-v*-linux.zip | tail -1)" -d "/tmp/inst-$h"
+    ( cd "$(dirname "$(find "/tmp/inst-$h" -name install.sh | head -1)")" && HOME="/tmp/$h" bash install.sh </dev/null >"/tmp/inst-$h.log" 2>&1 )
+  done
+  python3 tests/e2e_check.py
+else
+  echo "(no dist/ bundle: skipping the install tests e2e9/e2e10; run scripts/build.sh first)"
+  python3 tests/e2e_check.py $(ls tests | grep -E '^e2e[0-9]*\.py$' | sed 's/\.py$//' | grep -vx 'e2e9\|e2e10')
+fi
 pass "e2e"

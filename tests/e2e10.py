@@ -11,7 +11,9 @@ EXT = DEST + '/extension'
 import glob
 BUNDLE = os.environ.get('HH_BUNDLE') or sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dist', 'hudhud-v*-linux.zip')))[-1]
 PROFILE = '/tmp/hh-prof-update'
-NEW = '0.9.9'
+# a version newer than the one being tested (the helper never installs an older or the same one)
+_cur = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'extension', 'manifest.json')))['version'].split('.')
+NEW = '.'.join(_cur[:2] + [str(int(_cur[2]) + 1)])
 
 # fake GitHub release: the same bundle with the extension version bumped
 rel = '/tmp/hh-fake-release'; shutil.rmtree(rel, ignore_errors=True); os.makedirs(rel)
@@ -26,9 +28,16 @@ pkg = buf.getvalue()
 PKG = f'hudhud-v{NEW}-linux.zip'
 open(rel + '/' + PKG, 'wb').write(pkg)
 open(rel + '/SHA256SUMS.txt', 'w').write(f"{hashlib.sha256(pkg).hexdigest()}  {PKG}\n")
+# signed like a real release, with a throwaway key the helper trusts for this local server only
+import subprocess
+TESTPUB, SIG = subprocess.run(['node', '-e', '''
+const c = require("crypto"), fs = require("fs"); const { publicKey, privateKey } = c.generateKeyPairSync("ed25519");
+console.log(Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("base64"));
+console.log(c.sign(null, fs.readFileSync(process.argv[1]), privateKey).toString("base64"));''', rel + '/SHA256SUMS.txt'], capture_output=True, text=True, check=True).stdout.split()
+open(rel + '/SHA256SUMS.txt.sig', 'w').write(SIG + '\n')
 PORT = 8792
 open(rel + '/latest', 'w').write(json.dumps({'tag_name': 'v' + NEW, 'assets': [
-  {'name': n, 'browser_download_url': f'http://127.0.0.1:{PORT}/{n}'} for n in (PKG, 'SHA256SUMS.txt')]}))
+  {'name': n, 'browser_download_url': f'http://127.0.0.1:{PORT}/{n}'} for n in (PKG, 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig')]}))
 class H(http.server.SimpleHTTPRequestHandler):
   def __init__(s, *a, **k): super().__init__(*a, directory=rel, **k)
   def log_message(s, *a): pass
@@ -40,7 +49,7 @@ shutil.rmtree(PROFILE, ignore_errors=True); os.makedirs(PROFILE + '/NativeMessag
 json.dump({'extensions': {'ui': {'developer_mode': True}}}, open(PROFILE + '/Default/Preferences', 'w'))
 shutil.copy(HOME + '/.config/google-chrome/NativeMessagingHosts/com.hudhud.helper.json', PROFILE + '/NativeMessagingHosts/')
 env = {k: v for k, v in os.environ.items() if 'proxy' not in k.lower()}
-env['HOME'] = HOME; env['HUDHUD_RELEASE_API'] = f'http://127.0.0.1:{PORT}/latest'
+env['HOME'] = HOME; env['HUDHUD_RELEASE_API'] = f'http://127.0.0.1:{PORT}/latest'; env['HUDHUD_TEST_PUBKEY'] = TESTPUB
 
 async def main():
   async with async_playwright() as p:

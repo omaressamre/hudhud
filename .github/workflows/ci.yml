@@ -40,12 +40,12 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install selenium
+          pip install selenium==4.55.0
           firefox --version; geckodriver --version | head -1
       - name: Build Firefox extension
         run: node scripts/firefox-manifest.mjs /tmp/hh-firefox
       - name: Lint with web-ext
-        run: npx --yes web-ext@8 lint --source-dir /tmp/hh-firefox --self-hosted
+        run: npx --yes web-ext@8.10.0 lint --source-dir /tmp/hh-firefox --self-hosted
       - name: Helper
         run: |
           cd helper && go build -o /tmp/hhhost/hudhud-helper .
@@ -56,3 +56,44 @@ jobs:
           python3 tests/serve.py /tmp/hh-site 8765 &
           sleep 1
           HH_FF_EXT=/tmp/hh-firefox HH_HOST=/tmp/hhhost/hudhud-helper python3 tests/firefox_e2e.py
+
+  # every end-to-end test in Chrome (the extension, the helper with a fake yt-dlp, installs, updates)
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache: false
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install playwright==1.63.0
+          google-chrome --version
+      - name: Fixtures (≈60 MB of test media, made here)
+        run: tests/fixtures/gen.sh --full
+      - name: Build (the install tests use the Linux bundle)
+        run: scripts/build.sh --no-fonts
+      - name: Full suite
+        run: tests/run-all.sh --full
+
+  # the helper's Go tests on the other two systems (Windows paths and processes, macOS)
+  helper-os:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache: false
+      - name: go test
+        working-directory: helper
+        run: go test ./...
