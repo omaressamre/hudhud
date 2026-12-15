@@ -4,6 +4,24 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.14.0 — 2026-12-16
+
+### English
+- Clips: the scissors button on a YouTube video lets you pick a start and an end on a strip of frames, preview it on the page, and save only that part.
+- X (Twitter): videos whose sound comes separately now download with their sound, through the helper.
+- Private windows stay private: their downloads leave no file name in notifications and, with the helper, nothing in the browser's download history.
+- Safer updates: every release is signed, and the helper installs only signed updates. The installer also checks ffmpeg and Deno downloads.
+- Easier to use from the keyboard, clearer text in the light theme, and "Clear" now says it only removes downloads from the list.
+- Many smaller fixes from two full reviews of the whole program.
+
+### العربية
+- القص: زرار المقص على فيديو يوتيوب بيخليك تختار بداية ونهاية على شريط صور من الفيديو، وتشوف المعاينة في الصفحة، وتحفظ الجزء ده بس.
+- إكس (تويتر): الفيديوهات اللي صوتها منفصل بقت تتحمّل بصوتها عن طريق المساعد.
+- النافذة الخاصة بتفضل خاصة: تحميلاتها مالهاش اسم ملف في الإشعارات، ومع المساعد ما بتظهرش في سجل تحميلات المتصفح.
+- تحديثات أأمن: كل نسخة بقت موقّعة، والمساعد ما بيسطّبش غير تحديث موقّع. والمسطّب بقى يتأكد كمان من ffmpeg وDeno.
+- استخدام أسهل بالكيبورد، ونص أوضح في الثيم الفاتح، و«شيل من القايمة» بقت واضحة إنها مش بتمسح الملفات.
+- تصليحات صغيرة كتير من مراجعتين كاملتين للبرنامج كله.
+
 ## 0.13.1 — 2026-12-09
 
 ### English
