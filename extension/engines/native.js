@@ -55,7 +55,7 @@ function connect() {
       clearTimeout(timer);
       if (msg.ok) resolve(msg); else reject(new Error(msg.error || t('nativeError')));
     } else if (msg && msg.jobId && msg.event) {
-      if (['done', 'error', 'canceled'].includes(msg.event)) activeJobs.delete(msg.jobId);
+      if (['done', 'error', 'canceled', 'paused'].includes(msg.event)) activeJobs.delete(msg.jobId);
       try { eventHandler && eventHandler(msg); } catch (e) { console.warn(e); }
     }
     scheduleIdle();

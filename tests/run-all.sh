@@ -17,7 +17,8 @@ rm -rf /tmp/hh-locales-before
 pass "locales"
 
 # 2) every JS file parses, manifest is valid JSON
-for f in $(find extension -name '*.js' -not -path '*/node_modules/*'); do node --check "$f"; done
+# (checked as .mjs: for a plain .js, node falls back between script and module parsing and can miss errors)
+for f in $(find extension -name '*.js' -not -path '*/node_modules/*'); do cp "$f" /tmp/hh-syntax.mjs; node --check /tmp/hh-syntax.mjs || { echo "syntax error in $f"; exit 1; }; done
 python3 -c 'import json;json.load(open("extension/manifest.json"))'
 pass "syntax"
 

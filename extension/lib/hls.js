@@ -19,6 +19,8 @@ export function parseM3U8(text, baseUrl) {
   if (lines.some((l) => l.startsWith('#EXT-X-STREAM-INF'))) {
     const variants = [];
     const audio = [];
+    const other = []; // subtitle / alternate-angle / i-frame playlists: parts of this video, not videos
+    let drm = false;
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (l.startsWith('#EXT-X-STREAM-INF:')) {
@@ -34,21 +36,32 @@ export function parseM3U8(text, baseUrl) {
       } else if (l.startsWith('#EXT-X-MEDIA:')) {
         const a = parseAttrs(l.slice(13));
         if (a.TYPE === 'AUDIO' && a.URI) audio.push({ url: resolve(a.URI, baseUrl), group: a['GROUP-ID'], name: a.NAME, language: a.LANGUAGE || null, default: a.DEFAULT === 'YES' });
+        else if (a.URI) other.push(resolve(a.URI, baseUrl));
+      } else if (l.startsWith('#EXT-X-I-FRAME-STREAM-INF:')) {
+        const a = parseAttrs(l.slice(26));
+        if (a.URI) other.push(resolve(a.URI, baseUrl));
+      } else if (l.startsWith('#EXT-X-SESSION-KEY:')) {
+        // a key for the whole stream announced up front: SAMPLE-AES means DRM (FairPlay & co.)
+        if (/^SAMPLE-AES/.test(parseAttrs(l.slice(19)).METHOD || '')) drm = true;
       }
     }
     variants.sort((x, y) => (y.height || 0) - (x.height || 0) || y.bandwidth - x.bandwidth);
-    return { type: 'master', variants, audio };
+    return { type: 'master', variants, audio, other, drm };
   }
 
-  let duration = 0, segments = 0, encrypted = null, live = true;
-  for (const l of lines) {
-    if (l.startsWith('#EXTINF:')) { duration += parseFloat(l.slice(8)) || 0; segments++; }
+  let duration = 0, segments = 0, encrypted = null, live = true, subtitles = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l.startsWith('#EXTINF:')) {
+      duration += parseFloat(l.slice(8)) || 0; segments++;
+      if (/\.(web)?vtt(\?|$)/i.test(lines[i + 1] || '')) subtitles = true; // a subtitle track, not a video
+    }
     else if (l.startsWith('#EXT-X-KEY:')) {
       const m = parseAttrs(l.slice(11)).METHOD;
       if (m && m !== 'NONE') encrypted = m; // AES-128 = تشفير HLS عادي، SAMPLE-AES غالباً DRM
     } else if (l.startsWith('#EXT-X-ENDLIST') || l.startsWith('#EXT-X-PLAYLIST-TYPE:VOD')) live = false;
   }
-  return { type: 'media', duration: Math.round(duration), segments, encrypted, live };
+  return { type: 'media', duration: Math.round(duration), segments, encrypted, live, subtitles };
 }
 
 export function qualityLabel(v) {

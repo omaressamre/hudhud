@@ -48,6 +48,7 @@ function withTab(tabId, fn) {
       const cur = (await chrome.storage.session.get(key))[key] || { items: {}, children: [] };
       const changed = await fn(cur);
       if (changed !== false) {
+        capTab(cur);
         await chrome.storage.session.set({ [key]: cur });
         updateBadge(tabId, cur);
       }
@@ -56,6 +57,17 @@ function withTab(tabId, fn) {
     .catch((e) => console.warn('[Hudhud]', e));
   locks.set(tabId, next);
   return next;
+}
+
+// A feed (X, Facebook) open for hours keeps adding videos: keep the newest 150 per tab (and the
+// page's own video), and 600 known pieces, so the browser's small session storage never fills up.
+function capTab(cur) {
+  const ids = Object.keys(cur.items);
+  if (ids.length > 150) {
+    const old = ids.map((id) => cur.items[id]).filter((i) => i.kind !== 'page').sort((a, b) => (a.detectedAt || 0) - (b.detectedAt || 0));
+    for (const i of old.slice(0, ids.length - 150)) delete cur.items[i.id];
+  }
+  if (cur.children?.length > 600) cur.children = cur.children.slice(-600);
 }
 
 async function readTab(tabId) {
@@ -184,6 +196,7 @@ async function inspectSplit(tabId, id, url) {
 }
 
 async function inspectHls(tabId, id, url) {
+  await i18nReady;
   let parsed = null, failed = false;
   try { parsed = parseM3U8(await fetchText(url, tabId), url); } catch { failed = true; }
   await withTab(tabId, (cur) => {
@@ -195,12 +208,13 @@ async function inspectHls(tabId, id, url) {
     if (parsed.type === 'master') {
       it.variants = parsed.variants.map((v) => ({ url: v.url, height: v.height, bandwidth: v.bandwidth, label: qualityLabel(v) }));
       it.separateAudio = parsed.audio.length > 0;
-      const kids = [...parsed.variants.map((v) => v.url), ...parsed.audio.map((a) => a.url)];
+      if (parsed.drm) it.drm = true;
+      const kids = [...parsed.variants.map((v) => v.url), ...parsed.audio.map((a) => a.url), ...(parsed.other || [])];
       cur.children.push(...kids);
       // لو جودة فرعية اتسجلت قبل الـmaster، نشيلها
       for (const [k, other] of Object.entries(cur.items)) if (k !== id && kids.includes(other.url)) delete cur.items[k];
     } else {
-      if (cur.children.includes(url)) { delete cur.items[id]; return; }
+      if (cur.children.includes(url) || parsed.subtitles) { delete cur.items[id]; return; }
       it.duration = parsed.duration;
       it.live = parsed.live;
       if (parsed.encrypted === 'SAMPLE-AES' || parsed.encrypted === 'SAMPLE-AES-CTR') it.drm = true;
@@ -210,6 +224,7 @@ async function inspectHls(tabId, id, url) {
 }
 
 async function inspectDash(tabId, id, url) {
+  await i18nReady;
   let text = null;
   try { text = await fetchText(url, tabId); } catch {}
   await withTab(tabId, (cur) => {
@@ -231,6 +246,9 @@ async function inspectDash(tabId, id, url) {
 async function addElementUrls(tabId, urls) {
   const settings = await getSettings();
   for (const url of urls) {
+    // short sounds a page plays (clicks, notifications) aren't something to download; real audio
+    // still shows up when the browser fetches it (with its size)
+    if (/\.(mp3|wav|ogg|oga|aac|m4a|opus)(\?|#|$)/i.test(url)) continue;
     let c = classify(url, [], { minSize: settings.minSizeMB * 1024 * 1024 });
     if (!c) {
       // <video src> من غير امتداد واضح: نعتبره ملف مباشر
@@ -327,11 +345,21 @@ async function syncPageItem(tabId, url, title) {
   // fetch the qualities and subtitles right away (in the background), so they're ready when the popup opens
   if (fresh) prefetchProbe(tabId, fresh);
 }
+// Asking yt-dlp ahead of time, so the qualities are there when the popup opens. Kept light: only a
+// /watch video you've stayed on for 2 seconds (not Shorts you scroll through), in the tab you're
+// looking at, with the helper, and one at a time (a newer page replaces the one waiting).
+let prefetchWaiting = null, prefetchBusy = false;
 async function prefetchProbe(tabId, itemId) {
   try {
     const tab = await chrome.tabs.get(tabId);
-    if (!tab.active || !(await nativeInfo())) return; // only the tab you're looking at, and only with the helper
-    await probeItem({ tabId, itemId });
+    if (!/[?&]v=/.test(tab.url || '') || /\/shorts\//.test(tab.url || '')) return;
+    prefetchWaiting = { tabId, itemId, url: tab.url };
+    await new Promise((r) => setTimeout(r, 2000));
+    if (prefetchBusy || prefetchWaiting?.itemId !== itemId) return;
+    const now = await chrome.tabs.get(tabId);
+    if (!now.active || now.url !== tab.url || !(await nativeInfo())) return; // moved on, or no helper
+    prefetchWaiting = null; prefetchBusy = true;
+    try { await probeItem({ tabId, itemId }); } finally { prefetchBusy = false; }
   } catch {}
 }
 
@@ -344,13 +372,20 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 
 // الجودات والعنوان من yt-dlp (بيتحفظوا عشان فتح الإضافة تاني يبقى فوري)
 const probeCache = new Map(); // url → { at, data }
+const probing = new Map(); // url → the answer on its way
 async function probeUrl(url, tabId) {
   const store = await cookieStoreFor(tabId);
   const key = (store || '') + '|' + url; // a private tab's answers stay apart from the normal ones
   const hit = probeCache.get(key);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.data;
-  const cookies = await cookiesFor([url], store);
-  const data = await nativeRequest('probe', { url, userAgent: navigator.userAgent, cookies }, 100_000);
+  if (probing.has(key)) return probing.get(key); // already being asked: share the answer
+  const job = (async () => {
+    const cookies = await cookiesFor([url], store);
+    return nativeRequest('probe', { url, userAgent: navigator.userAgent, cookies }, 100_000);
+  })();
+  probing.set(key, job);
+  let data;
+  try { data = await job; } finally { probing.delete(key); }
   probeCache.set(key, { at: Date.now(), data });
   if (probeCache.size > 50) probeCache.delete(probeCache.keys().next().value);
   return data;
@@ -433,8 +468,11 @@ function updateJobs(fn) {
       const { jobs = [] } = await chrome.storage.local.get('jobs');
       const out = (await fn(jobs)) || jobs;
       const settings = await getSettings();
-      const keep = settings.history ? out : out.filter((j) => j.state === 'in_progress' || Date.now() - (j.endedAt || 0) < 60_000);
-      await chrome.storage.local.set({ jobs: keep.slice(0, 200) });
+      // running and paused downloads always stay (a paused one can still be continued)
+      const live = (j) => j.state === 'in_progress' || j.state === 'paused';
+      const keep = settings.history ? out : out.filter((j) => live(j) || Date.now() - (j.endedAt || 0) < 60_000);
+      const capped = keep.length <= 200 ? keep : [...keep.filter(live), ...keep.filter((j) => !live(j)).slice(0, Math.max(0, 200 - keep.filter(live).length))].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
+      await chrome.storage.local.set({ jobs: capped });
     })
     .catch((e) => console.warn('[Hudhud] jobs', e));
   return jobsChain;
@@ -471,16 +509,20 @@ function handOffToHelper(j) {
   j.req.autoHelper = true;
   if (refused) rememberRefusal(j.url);
   const id = j.jobId;
-  // after this jobs update is saved, or it would write the old list over the new job
-  setTimeout(() => nativeInfo().catch(() => null).then((info) => info ? retryJob({ jobId: id, engine: 'native' }) : notify(j)).catch(() => notify(j)), 300);
+  // after this jobs update is saved (the chain runs it next), or it would read the old list
+  jobsChain.then(() => nativeInfo().catch(() => null)).then((info) => info ? retryJob({ jobId: id, engine: 'native' }) : notify(j)).catch(() => notify(j));
   return true;
 }
 
 // ───────────── الإشعارات ─────────────
 function notify(j) {
   if (j.state === 'complete') bumpStats();
-  if (settingsCache && settingsCache.notifications === false) return;
   if (j.error === 'CANCELED' || j.error === 'USER_CANCELED') return;
+  // the settings and the words are read first: right after the browser wakes Hudhud they aren't loaded yet
+  const snap = { ...j };
+  Promise.all([getSettings(), i18nReady]).then(([s]) => { if (s.notifications !== false) showNotification(snap); }).catch(() => {});
+}
+function showNotification(j) {
   const ok = j.state === 'complete';
   const name = String(j.file || j.path || '').split(/[\\/]/).pop();
   const opts = {
@@ -494,10 +536,15 @@ function notify(j) {
   if (ok && !IS_FIREFOX) opts.buttons = [{ title: t('notifOpen') }];
   try { chrome.notifications.create(j.jobId, opts).catch(() => {}); } catch (e) { console.warn('[Hudhud] notification', e); }
 }
-async function bumpStats() {
-  const { stats = {} } = await chrome.storage.local.get('stats');
-  stats.completed = (stats.completed || 0) + 1;
-  await chrome.storage.local.set({ stats });
+let statsChain = Promise.resolve();
+function bumpStats() {
+  // one at a time, or two downloads finishing together would count as one
+  statsChain = statsChain.then(async () => {
+    const { stats = {} } = await chrome.storage.local.get('stats');
+    stats.completed = (stats.completed || 0) + 1;
+    await chrome.storage.local.set({ stats });
+  }).catch(() => {});
+  return statsChain;
 }
 
 function toast(title, message) {
@@ -631,6 +678,13 @@ async function contextDownload(info, tab) {
 }
 
 // ───────────── التحميل ─────────────
+/** what a retry needs of an item: without its picture (a data URL), storyboard or subtitle list,
+ * which would otherwise be rewritten with the whole download list several times a second */
+function slimItem(item) {
+  const { thumb, filmstrip, subs, audioSizes, children, ...rest } = item || {};
+  return rest;
+}
+
 async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null }) {
   if (clip && !(clip.end > clip.start && clip.start >= 0)) clip = null;
   if (clip) {
@@ -678,12 +732,12 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
     quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : (item.variants?.[variant]?.label || ''),
-    req: { tabId, item, baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip },
+    req: { tabId, item: slimItem(item), baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip },
     clip: clip && !playlist ? clip : undefined,
     noAudio: false,
     state: 'in_progress', percent: 0, startedAt: Date.now(),
   };
-  if (resumeOf) await updateJobs((jobs) => jobs.map((x) => x.jobId === jobId ? { ...job, percent: x.percent || 0, downloaded: x.downloaded, total: x.total, startedAt: x.startedAt } : x));
+  if (resumeOf) await updateJobs((jobs) => jobs.map((x) => x.jobId === jobId ? { ...job, percent: x.percent || 0, downloaded: x.downloaded, total: x.total, startedAt: x.startedAt, resumedAt: Date.now() } : x));
   else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
@@ -791,9 +845,41 @@ async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, heig
 }
 
 // أحداث البرنامج المساعد → سجل التحميلات
-onNativeEvent((m) => updateJobs((jobs) => {
+// Progress comes several times a second per download; the list is written at most once a second.
+const progressQueue = new Map(); // jobId → latest numbers
+let progressTimer = 0;
+function queueProgress(jobId, data) {
+  progressQueue.set(jobId, { ...progressQueue.get(jobId), ...data });
+  if (!progressTimer) progressTimer = setTimeout(flushProgress, 1000);
+}
+function flushProgress() {
+  progressTimer = 0;
+  if (!progressQueue.size) return;
+  const batch = new Map(progressQueue);
+  progressQueue.clear();
+  updateJobs((jobs) => {
+    for (const [id, data] of batch) {
+      const j = jobs.find((x) => x.jobId === id);
+      // marked lost a moment too early (the helper was slow to answer): it's running after all
+      if (j && j.state === 'interrupted' && j.error === t('jobLost')) { j.state = 'in_progress'; delete j.error; delete j.endedAt; }
+      if (j && j.state === 'in_progress') Object.assign(j, data);
+    }
+  });
+}
+
+onNativeEvent((m) => {
+  if (m.event === 'progress') {
+    queueProgress(m.jobId, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip' });
+    return;
+  }
+  progressQueue.delete(m.jobId); // a state change: its own write, and no older numbers after it
+  return onJobEvent(m);
+});
+const onJobEvent = (m) => updateJobs((jobs) => {
   const j = jobs.find((x) => x.jobId === m.jobId);
   if (!j) return;
+  // marked lost a moment too early (the helper was slow to answer): it's running after all
+  if ((m.event === 'progress' || m.event === 'started' || m.event === 'title') && j.state === 'interrupted' && j.error === t('jobLost')) { j.state = 'in_progress'; delete j.error; delete j.endedAt; }
   switch (m.event) {
     case 'queued': j.queued = true; break;
     case 'started': j.dir = m.dir; j.queued = false; break;
@@ -812,7 +898,7 @@ onNativeEvent((m) => updateJobs((jobs) => {
     case 'canceled': finishJob(j, 'interrupted', { error: 'CANCELED' }); break;
     case 'paused': j.state = 'paused'; j.queued = false; j.speed = ''; j.eta = ''; break;
   }
-}));
+});
 
 // A small file can finish before the job learns its downloadId (seen in Firefox):
 // remember what happened to unknown downloads and apply it when the id arrives.
@@ -847,6 +933,10 @@ chrome.downloads.onChanged.addListener((delta) => {
       if (d) j.file = d.filename;
     }
     if (delta.error) j.error = delta.error.current;
+    // resumed from the browser's own download list after it stopped: it's running again
+    if (delta.state?.current === 'in_progress' && j.state === 'interrupted' && j.engine === 'browser') {
+      j.state = 'in_progress'; delete j.error; delete j.endedAt;
+    }
     if (delta.state && delta.state.current !== 'in_progress') {
       finishJob(j, delta.state.current);
       if (j.mode === 'hls') {
@@ -860,10 +950,8 @@ chrome.downloads.onChanged.addListener((delta) => {
 // ───────────── HLS جوه المتصفح (رسائل من offscreen) ─────────────
 async function onHlsMessage(m) {
   if (m.type === 'hls-progress') {
-    return updateJobs((jobs) => {
-      const j = jobs.find((x) => x.jobId === m.jobId);
-      if (j && j.state === 'in_progress') Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total });
-    });
+    queueProgress(m.jobId, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total });
+    return;
   }
   if (m.type === 'hls-error' && m.code === 'merge-failed' && m.fallbackUrl) {
     // الدمج ما نفعش: نحمّل الصورة لوحدها بدل ما التحميل يفشل خالص
@@ -915,8 +1003,10 @@ async function retryJob({ jobId, engine }) {
   const j = jobs.find((x) => x.jobId === jobId);
   if (!j?.req) throw new Error(t('errJobNotFound'));
   const req = { ...j.req, engineId: engine || j.req.engineId };
+  // the new try first: if it can't start (helper off, no space…), the old entry stays to try again
+  const r = await startDownload(req);
   await updateJobs((list) => list.filter((x) => x.jobId !== jobId));
-  return startDownload(req);
+  return r;
 }
 
 // Helper update check: compare the installed helper with the latest GitHub release (at most twice a day).
@@ -1023,6 +1113,16 @@ async function selfUpdate() {
   return res;
 }
 
+// a paused helper download taken off the list: its half files go too, after the undo window
+// (unless it came back)
+function discardLater(x) {
+  if (x.state !== 'paused' || x.engine !== 'native') return;
+  setTimeout(async () => {
+    const { jobs: now = [] } = await chrome.storage.local.get('jobs');
+    if (!now.some((y) => y.jobId === x.jobId)) nativeRequest('discard', { jobId: x.jobId, dir: x.dir || '' }, 8000).catch(() => {});
+  }, 12_000);
+}
+
 async function cancelJob({ jobId }) {
   const { jobs = [] } = await chrome.storage.local.get('jobs');
   const j = jobs.find((x) => x.jobId === jobId);
@@ -1043,16 +1143,26 @@ async function cancelJob({ jobId }) {
  * block updates. Runs at startup, when the popup opens and before a self-update.
  */
 async function reconcileJobs() {
+  await i18nReady; // its messages are saved with the job: never as raw keys
   const { jobs = [] } = await chrome.storage.local.get('jobs');
-  const old = (j) => j.state === 'in_progress' && Date.now() - (j.startedAt || 0) > 15_000;
+  // started (or continued) more than 15 s ago: long enough for its download to show up anywhere
+  const old = (j) => j.state === 'in_progress' && Date.now() - Math.max(j.startedAt || 0, j.resumedAt || 0) > 15_000;
   const cands = jobs.filter(old);
   if (!cands.length) return;
   let nativeIds = null; // null = couldn't ask (old helper or not running): leave helper jobs alone
   if (cands.some((j) => j.engine === 'native')) {
     try { nativeIds = new Set((await nativeRequest('active', {}, 8000))?.jobs || []); } catch {}
   }
-  let offscreen = true;
-  if (!IS_FIREFOX && cands.some((j) => j.mode === 'hls')) offscreen = await chrome.offscreen.hasDocument().catch(() => true);
+  // in-browser (HLS / merge) jobs: ask the page doing them which ones it really has
+  let liveHls = null; // null = couldn't tell: leave them alone
+  if (cands.some((j) => j.mode === 'hls' && j.downloadId == null)) {
+    const hasDoc = IS_FIREFOX ? true : await chrome.offscreen.hasDocument().catch(() => true);
+    if (!hasDoc) liveHls = new Set();
+    else {
+      try { const r = await chrome.runtime.sendMessage({ target: 'offscreen', type: 'hls-jobs' }); if (Array.isArray(r)) liveHls = new Set(r); }
+      catch { if (IS_FIREFOX) liveHls = new Set(); } // Firefox: no worker frame after a restart = nothing running
+    }
+  }
   const dl = {};
   for (const j of cands) if (j.engine !== 'native' && j.downloadId != null) dl[j.jobId] = (await chrome.downloads.search({ id: j.downloadId }).catch(() => []))[0] || null;
   await updateJobs((list) => {
@@ -1061,11 +1171,12 @@ async function reconcileJobs() {
       if (j.engine === 'native') {
         if (nativeIds && !nativeIds.has(j.jobId)) finishJob(j, 'interrupted', { error: t('jobLost') });
       } else if (j.downloadId != null) {
+        if (!(j.jobId in dl)) continue; // got its download only after we looked: it's alive
         const d = dl[j.jobId];
         if (!d) finishJob(j, 'interrupted', { error: t('jobLost') });
         else if (d.state === 'complete') finishJob(j, 'complete', { file: d.filename });
         else if (d.state === 'interrupted') finishJob(j, 'interrupted', { error: d.error || t('jobLost') });
-      } else if (j.mode === 'hls' ? !offscreen : Date.now() - (j.startedAt || 0) > 120_000) {
+      } else if (j.mode === 'hls' ? liveHls && !liveHls.has(j.jobId) : Date.now() - (j.startedAt || 0) > 120_000) {
         finishJob(j, 'interrupted', { error: t('jobLost') });
       }
     }
@@ -1137,7 +1248,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'chooseFolder': reply(nativeRequest('chooseFolder', {}, 600_000)); return true;
     case 'updateYtdlp': reply(nativeRequest('update', {}, 200_000)); return true;
     case 'retryJob': reply(retryJob(msg)); return true;
-    case 'removeJob': reply(updateJobs((jobs) => jobs.filter((x) => x.jobId !== msg.jobId))); return true;
+    case 'removeJob': reply(updateJobs((jobs) => { for (const x of jobs) if (x.jobId === msg.jobId) discardLater(x); return jobs.filter((x) => x.jobId !== msg.jobId); })); return true;
     // right-click → Download again: same request as a new job, the old one stays in the list
     case 'redownload': reply(chrome.storage.local.get('jobs').then(({ jobs = [] }) => {
       const j = jobs.find((x) => x.jobId === msg.jobId);
@@ -1148,16 +1259,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case 'resumeJob': reply(resumeJob(msg)); return true;
     case 'reorderQueue': reply(reorderQueue(msg)); return true;
     case 'removeJobs': reply(updateJobs((jobs) => {
-      // after the undo window, unless it came back
-      for (const x of jobs) if (msg.jobIds.includes(x.jobId) && x.state === 'paused' && x.engine === 'native') setTimeout(async () => {
-        const { jobs: now = [] } = await chrome.storage.local.get('jobs');
-        if (!now.some((y) => y.jobId === x.jobId)) nativeRequest('discard', { jobId: x.jobId, dir: x.dir || '' }, 8000).catch(() => {});
-      }, 12_000);
+      for (const x of jobs) if (msg.jobIds.includes(x.jobId)) discardLater(x);
       return jobs.filter((x) => !msg.jobIds.includes(x.jobId));
     })); return true;
     // undo in the popup: put removed jobs back where they were (newest first)
     case 'restoreJobs': reply(updateJobs((jobs) => [...jobs.filter((x) => !msg.jobs.some((r) => r.jobId === x.jobId)), ...msg.jobs].sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0)))); return true;
-    case 'clearJobs': reply(updateJobs((jobs) => jobs.filter((x) => x.state === 'in_progress'))); return true;
+    case 'clearJobs': reply(updateJobs((jobs) => jobs.filter((x) => x.state === 'in_progress' || x.state === 'paused'))); return true;
     case 'scheme': setScheme(!!msg.dark); return false;
     case 'uiLang': reply(getSettings().then((s) => s.uiLang || 'auto')); return true;
     case 'checkUpdate': reply(checkHelperUpdate(true)); return true;

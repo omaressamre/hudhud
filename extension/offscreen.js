@@ -13,7 +13,7 @@ syncLang();
 chrome.runtime.onMessage.addListener((m) => { if (m?.target === 'offscreen' && m.type === 'lang') syncLang(); });
 
 const CONCURRENCY = 6;
-const MAX_AHEAD = 24; // أقصى عدد segments مستنية في الرام قبل ما تتكتب
+const MAX_AHEAD = 12; // أقصى عدد segments مستنية في الرام قبل ما تتكتب
 const jobs = new Map(); // jobId → { ctrl, fileName, blobUrl }
 
 function post(msg) {
@@ -488,7 +488,7 @@ chrome.runtime.onMessage.addListener((msg, s, sendResponse) => {
   if (msg.type === 'hls-start') (msg.op === 'merge' ? runMerge : run)(msg);
   else if (msg.type === 'hls-cancel') jobs.get(msg.jobId)?.ctrl.abort();
   else if (msg.type === 'hls-cleanup') cleanup(msg.jobId);
-  else if (msg.type === 'hls-count') { sendResponse(jobs.size); return true; }
+  else if (msg.type === 'hls-jobs') { sendResponse([...jobs.keys()]); return true; }
   sendResponse(true);
   return false;
 });

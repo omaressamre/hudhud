@@ -11,7 +11,7 @@
 // }
 // متغيرات القالب: %title %hostname %quality %date %selector
 
-const WIN_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+const WIN_RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i; // the part before the first dot counts
 
 export const DEFAULT_SETTINGS = {
   subdir: '',
@@ -39,12 +39,13 @@ export const DEFAULT_SETTINGS = {
 export function sanitizeSegment(s) {
   let out = String(s ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '') // direction marks that can disguise a name (e.g. "…exe.mp4")
     .replace(/[<>:"/\\|?*~]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[. ]+$/g, '')
     .replace(/^[. ]+/g, '');
-  if (WIN_RESERVED.test(out)) out = '_' + out;
+  if (WIN_RESERVED.test(out.split('.')[0].trim())) out = '_' + out;
   return out;
 }
 
@@ -88,12 +89,9 @@ export function buildBaseName(vars, settings, rule) {
   let host = '';
   try { host = new URL(vars.pageUrl || vars.url).hostname.replace(/^www\./, ''); } catch {}
   const date = new Date().toISOString().slice(0, 10);
-  let name = tpl
-    .replace(/%title/g, vars.title || '')
-    .replace(/%hostname/g, host)
-    .replace(/%quality/g, vars.quality || '')
-    .replace(/%date/g, date)
-    .replace(/%selector/g, vars.selector || '');
+  // one pass, with a function: a title holding "$&" or "%date" stays as written
+  const vals = { title: vars.title || '', hostname: host, quality: vars.quality || '', date, selector: vars.selector || '' };
+  let name = tpl.replace(/%(title|hostname|quality|date|selector)/g, (_, k) => vals[k]);
   name = applyReplace(name, rule && rule.replace);
   name = sanitizeSegment(name);
   name = truncate(name, max);
