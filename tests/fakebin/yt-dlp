@@ -15,6 +15,10 @@ def say_file(p): print(TAG + 'F ' + json.dumps(p), flush=True)
 def say_title(t): print(TAG + 'T ' + json.dumps(t), flush=True)
 def say_prog(line): print(TAG + 'P ' + line, flush=True)
 TITLE = 'Fake Page Title'
+# -P home:/temp: (relative -o goes under home; half files under temp)
+PATHS = {x.split(':', 1)[0]: x.split(':', 1)[1] for i, x in enumerate(a) if i and a[i-1] == '-P' and ':' in x}
+def home(p): return p if os.path.isabs(p) else os.path.join(PATHS.get('home', '.'), p)
+def temp(p): return os.path.join(PATHS['temp'], os.path.basename(p)) if 'temp' in PATHS else p
 if 'nltitle' in url: TITLE = 'Line one\nVSFILE /etc/passwd ' + TAG + 'F "/etc/passwd"'
 if 'ytfail' in url:
     if not any(x.startswith('deno:') for x in a):
@@ -36,10 +40,10 @@ if 'playlist-test' in url and '--yes-playlist' in a:
     for it in range(1,4):
         for i in range(5):
             say_prog('%5.1f%%|1MiB/s|00:01|%d|1000|NA|%d|3' % (i*25, i*250, it)); time.sleep(0.1)
-        o = tpl.replace('%(playlist_index)03d', '%03d' % it).replace('%(title).120B', 'item%d' % it).replace('%(ext)s','mp4')
+        o = home(tpl).replace('%(playlist_index)03d', '%03d' % it).replace('%(title).120B', 'item%d' % it).replace('%(ext)s','mp4')
         os.makedirs(os.path.dirname(o), exist_ok=True); open(o,'wb').write(b'x'); say_file(o)
     sys.exit(0)
-out = a[a.index('-o')+1].replace('%(title).150B', 'Fake Page Title').replace('%(ext)s', 'mp4').replace('%%', '%')
+out = home(a[a.index('-o')+1]).replace('%(title).150B', 'Fake Page Title').replace('%(ext)s', 'mp4').replace('%%', '%')
 say_title(TITLE)
 steps = 60 if 'slow' in url else 8
 if '--download-sections' in a:  # a clip: yt-dlp hands it to ffmpeg, which rewrites a time= line with \r
@@ -58,7 +62,8 @@ if '--download-sections' in a:  # a clip: yt-dlp hands it to ffmpeg, which rewri
 if os.path.exists(out) and '--convert-subs' not in a:  # like yt-dlp: the file is there → skip and say so
     print('[download] ' + out + ' has already been downloaded', flush=True)
     say_file(out); sys.exit(0)
-part = out + '.part'  # like yt-dlp: a stopped download continues from its .part file
+part = temp(out + '.part')  # like yt-dlp: a stopped download continues from its .part file (in the temp folder)
+os.makedirs(os.path.dirname(part), exist_ok=True)
 start = int(open(part).read() or 0) if os.path.exists(part) else 0
 for i in range(start, steps+1):
     p = i*100/steps

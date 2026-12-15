@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"math"
 	"net/url"
@@ -346,7 +347,7 @@ func handle(q *Req) {
 	case "discard":
 		// a paused download that's being cancelled or removed: its half files go too
 		if q.Dir != "" && q.JobID != "" {
-			removePartials(q.Dir, workName(q))
+			discardWork(q.Dir, q)
 		}
 		reply(q.ID, nil)
 	case "reorder":
@@ -505,6 +506,20 @@ func ytdlpVersion() string {
 
 func resetVersion() { verMu.Lock(); verVal = ""; verMu.Unlock() }
 
+// ytdlpVersionQuick: for "ping", which the browser waits on for only a few seconds. A cold start
+// of yt-dlp (antivirus scanning it) can take longer; then the answer comes without the version,
+// and the version is ready for the next ping.
+func ytdlpVersionQuick() string {
+	done := make(chan string, 1)
+	go func() { done <- ytdlpVersion() }()
+	select {
+	case v := <-done:
+		return v
+	case <-time.After(4 * time.Second):
+		return ""
+	}
+}
+
 func info() map[string]any {
 	lim.mu.Lock()
 	active, max := lim.cur, lim.max
@@ -512,7 +527,7 @@ func info() map[string]any {
 	return map[string]any{
 		"version":       Version,
 		"features":      []string{"clip"}, // what this helper can do beyond downloading (the extension checks before offering it)
-		"ytdlp":         ytdlpVersion(),
+		"ytdlp":         ytdlpVersionQuick(),
 		"ffmpeg":        tool("ffmpeg") != "",
 		"deno":          tool("deno") != "",
 		"defaultDir":    defaultDir(),
@@ -559,12 +574,20 @@ func maybeAutoUpdate() {
 	log.Printf("auto-update: %v %s", err, out)
 }
 
+// stopTreeOnTimeout: when the time runs out, stop the program and everything it started (yt-dlp's
+// Windows build runs the real work in a child process), and don't wait forever for its output
+func stopTreeOnTimeout(cmd *exec.Cmd) {
+	cmd.Cancel = func() error { killTree(cmd); return nil }
+	cmd.WaitDelay = 5 * time.Second
+}
+
 func runCapture(timeout time.Duration, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 	hideWindow(cmd)
+	stopTreeOnTimeout(cmd)
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
@@ -628,12 +651,29 @@ func cleanSegment(s string) string {
 	s = badChars.Replace(s)
 	s = strings.Join(strings.Fields(s), " ")
 	s = strings.Trim(s, ". ")
-	switch strings.ToUpper(s) {
-	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-		"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9":
+	for len(s) > 150 { // bytes, cut on a character boundary
+		_, size := utf8.DecodeLastRuneInString(s)
+		s = s[:len(s)-size]
+	}
+	if winReserved(s) {
 		s = "_" + s
 	}
 	return s
+}
+
+// winReserved: names Windows keeps for devices ("CON", "com4", "NUL.txt", "LPT¹"…): the part before
+// the first dot counts, whatever the case
+func winReserved(s string) bool {
+	stem := strings.ToUpper(strings.TrimRight(strings.SplitN(s, ".", 2)[0], " "))
+	switch stem {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	}
+	if len(stem) >= 4 && (strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT")) {
+		d := stem[3:]
+		return d == "0" || d == "1" || d == "2" || d == "3" || d == "4" || d == "5" || d == "6" || d == "7" || d == "8" || d == "9" || d == "¹" || d == "²" || d == "³"
+	}
+	return false
 }
 
 // مسار فرعي آمن: ما يطلعش برّه الفولدر الأساسي
@@ -647,21 +687,6 @@ func cleanRel(rel string) string {
 		parts = append(parts, p)
 	}
 	return filepath.Join(parts...)
-}
-
-func uniquePath(p string) string {
-	if _, err := os.Stat(p); err != nil {
-		return p
-	}
-	ext := filepath.Ext(p)
-	base := strings.TrimSuffix(p, ext)
-	for i := 1; i < 1000; i++ {
-		c := fmt.Sprintf("%s (%d)%s", base, i, ext)
-		if _, err := os.Stat(c); err != nil {
-			return c
-		}
-	}
-	return p
 }
 
 func validURL(u string) bool {
@@ -828,16 +853,20 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 	if rateRe.MatchString(q.RateLimit) {
 		args = append(args, "-r", q.RateLimit)
 	}
+	// Finished files go to the chosen folder; everything half-done (.part, separate picture/sound
+	// files, fragments) lives in this job's own hidden folder, so cancelling clears exactly that.
+	// The -P paths are taken as they are (a "%" in a folder name stays a "%").
+	args = append(args, "-P", "home:"+outDir, "-P", "temp:"+workDir(q, outDir))
 	esc := strings.ReplaceAll(name, "%", "%%") // a playlist folder name: % is yt-dlp's template sign
 	switch {
 	case q.Playlist && name == "":
-		args = append(args, "-o", filepath.Join(outDir, "%(playlist_title).100B", "%(playlist_index)03d - %(title).120B.%(ext)s"))
+		args = append(args, "-o", filepath.Join("%(playlist_title).100B", "%(playlist_index)03d - %(title).120B.%(ext)s"))
 	case q.Playlist:
-		args = append(args, "-o", filepath.Join(outDir, esc, "%(playlist_index)03d - %(title).120B.%(ext)s"))
+		args = append(args, "-o", filepath.Join(esc, "%(playlist_index)03d - %(title).120B.%(ext)s"))
 	default:
 		// one video: download under a name only this job uses, then give it its real name at the end
 		// (two downloads called "Facebook" can't collide, and an existing file is never overwritten)
-		args = append(args, "-o", filepath.Join(outDir, workName(q)+".%(ext)s"))
+		args = append(args, "-o", workName(q)+".%(ext)s")
 	}
 	return append(args, "--", q.URL)
 }
@@ -893,6 +922,16 @@ func enqueue(q *Req) (string, bool, error) {
 
 	j := &job{}
 	jobsMu.Lock()
+	// a resume right after "paused": the old run may still be closing; give it a moment
+	for i := 0; i < 30 && jobs[q.JobID] != nil; i++ {
+		jobsMu.Unlock()
+		time.Sleep(100 * time.Millisecond)
+		jobsMu.Lock()
+	}
+	if jobs[q.JobID] != nil { // the same job twice: one at a time
+		jobsMu.Unlock()
+		return "", false, errors.New(tr("التحميل ده لسه شغال", "this download is still running"))
+	}
 	jobs[q.JobID] = j
 	jobsMu.Unlock()
 	queued := lim.busy()
@@ -900,7 +939,13 @@ func enqueue(q *Req) (string, bool, error) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		defer func() { jobsMu.Lock(); delete(jobs, q.JobID); jobsMu.Unlock() }()
+		defer func() {
+			jobsMu.Lock()
+			if jobs[q.JobID] == j {
+				delete(jobs, q.JobID)
+			}
+			jobsMu.Unlock()
+		}()
 		if !lim.acquire(q.JobID, j.isCanceled, func() { event(q.JobID, "queued", nil) }) {
 			event(q.JobID, stopEvent(j), nil)
 			return
@@ -1089,7 +1134,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 	// refuses the odd extension for safety. A single direct link doesn't need yt-dlp: ffmpeg saves it.
 	if err != nil && !j.isCanceled() && !q.Playlist && unsafeExt(errLines) && tool("ffmpeg") != "" {
 		log.Printf("job %s: unusual extension from the server, saving with ffmpeg instead", q.JobID)
-		removePartials(outDir, workName(q))
+		discardWork(outDir, q)
 		if name == "" {
 			name = safeFileName(title)
 		}
@@ -1098,6 +1143,11 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 		runMerge(q, j, outDir, name)
 		return
+	}
+	// a playlist where some videos failed (deleted, private…): the ones that came are a success
+	if err != nil && q.Playlist && len(files) > 0 && !j.isCanceled() {
+		log.Printf("job %s: playlist finished with some failures: %v", q.JobID, err)
+		err = nil
 	}
 	if err == nil && !q.Playlist {
 		j.mu.Lock()
@@ -1138,20 +1188,19 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		}
 		return out
 	}, func() {
-		if q.Playlist {
-			if name != "" {
-				removePartials(outDir, name)
-			}
-			return
-		}
-		removePartials(outDir, workName(q))
+		discardWork(outDir, q)
 	})
+	if err == nil {
+		os.RemoveAll(workDir(q, outDir)) // empty by now
+	}
 }
+
+var notAlnum = regexp.MustCompile(`[^A-Za-z0-9]`)
 
 // workName: the file name a single download uses while it runs (the same job keeps it, so a resumed
 // download continues its .part file)
 func workName(q *Req) string {
-	id := regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(q.JobID, "")
+	id := notAlnum.ReplaceAllString(q.JobID, "")
 	if len(id) > 12 {
 		id = id[:12]
 	}
@@ -1167,36 +1216,87 @@ func giveRealName(dir, work, want, reported string) (string, error) {
 	if want == "" {
 		want = "video"
 	}
-	mine, _ := filepath.Glob(filepath.Join(dir, globEscape(work)+".*"))
+	nameMu.Lock() // two jobs finishing at once must not pick the same free name
+	defer nameMu.Unlock()
+	all, _ := filepath.Glob(filepath.Join(dir, globEscape(work)+".*"))
+	var mine []string
+	for _, f := range all {
+		if !strings.HasSuffix(f, ".part") && !strings.HasSuffix(f, ".ytdl") {
+			mine = append(mine, f)
+		}
+	}
 	if len(mine) == 0 {
 		return "", nil
 	}
 	taken := func(base string) bool {
 		for _, f := range mine {
-			if _, err := os.Stat(filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))); err == nil {
+			if _, err := os.Lstat(filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))); err == nil {
 				return true
 			}
 		}
 		return false
 	}
-	base := want
-	for n := 2; taken(base) && n < 1000; n++ {
-		base = fmt.Sprintf("%s (%d)", want, n)
-	}
-	video := ""
-	for _, f := range mine {
-		if strings.HasSuffix(f, ".part") || strings.HasSuffix(f, ".ytdl") {
+	n := 1
+	for {
+		base := want
+		if n > 1 {
+			base = fmt.Sprintf("%s (%d)", want, n)
+		}
+		n++
+		if n > 1000 {
+			return "", errors.New("no free name")
+		}
+		if taken(base) {
 			continue
 		}
-		to := filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))
-		if err := os.Rename(f, to); err != nil {
-			return "", err
+		video := ""
+		clash := false
+		for i, f := range mine {
+			to := filepath.Join(dir, base+strings.TrimPrefix(filepath.Base(f), work))
+			if err := renameNoReplace(f, to); err != nil {
+				if errors.Is(err, fs.ErrExist) && i == 0 {
+					clash = true // someone else (another program) took it just now: next number
+					break
+				}
+				return "", err
+			}
+			if filepath.Base(f) == filepath.Base(reported) || (video == "" && !strings.HasSuffix(to, ".srt") && !strings.HasSuffix(to, ".vtt")) {
+				video = to
+			}
 		}
-		if filepath.Base(f) == filepath.Base(reported) || (video == "" && !strings.HasSuffix(to, ".srt") && !strings.HasSuffix(to, ".vtt")) {
-			video = to
+		if !clash {
+			return video, nil
 		}
 	}
-	return video, nil
+}
+
+var nameMu sync.Mutex
+
+// renameNoReplace moves from → to, but never over an existing file. Retries a little when the
+// file is held for a moment (antivirus, a player, Windows indexing).
+func renameNoReplace(from, to string) error {
+	var err error
+	for try := 0; try < 6; try++ {
+		if try > 0 {
+			time.Sleep(time.Duration(try) * 200 * time.Millisecond)
+		}
+		if _, e := os.Lstat(to); e == nil {
+			return fs.ErrExist
+		}
+		// a hard link fails if "to" exists, so nothing is ever replaced (where links aren't
+		// possible, e.g. FAT drives, fall back to a rename right after the check above)
+		if err = os.Link(from, to); err == nil {
+			os.Remove(from)
+			return nil
+		}
+		if errors.Is(err, fs.ErrExist) {
+			return fs.ErrExist
+		}
+		if err = os.Rename(from, to); err == nil {
+			return nil
+		}
+	}
+	return err
 }
 
 // safeFileName: a title as a file name that works on Windows, macOS and Linux
@@ -1213,9 +1313,8 @@ func safeFileName(s string) string {
 		s = s[:len(s)-size]
 	}
 	s = strings.Trim(s, ". ") // no hidden ".name" files, and Windows drops trailing dots
-	switch strings.ToUpper(s) {
-	case "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "LPT1", "LPT2", "LPT3":
-		s += "_"
+	if winReserved(s) {
+		s = "_" + s
 	}
 	return s
 }
@@ -1243,6 +1342,8 @@ func finish(q *Req, j *job, err error, errLines []string, doneData func() map[st
 	case err == nil:
 		event(q.JobID, "done", doneData())
 	default:
+		// a failed download is retried as a new job: its half files would never be used again
+		cleanup()
 		msg := pickError(errLines)
 		if msg == "" {
 			msg = err.Error()
@@ -1265,7 +1366,7 @@ func runMerge(q *Req, j *job, outDir, name string) {
 			ext = "mp3"
 		}
 	}
-	out := uniquePath(filepath.Join(outDir, name+"."+ext))
+	out := filepath.Join(outDir, workName(q)+"."+ext) // the real name comes at the end
 	hdr := ""
 	if q.UserAgent != "" {
 		hdr += "User-Agent: " + q.UserAgent + "\r\n"
@@ -1370,8 +1471,12 @@ func runMerge(q *Req, j *job, outDir, name string) {
 		}
 	})
 	err = cmd.Wait()
-	if err != nil && !j.isCanceled() {
-		os.Remove(out)
+	if err == nil && !j.isCanceled() {
+		if final, rerr := giveRealName(outDir, workName(q), name, out); rerr == nil && final != "" {
+			out = final
+		} else if rerr != nil {
+			log.Printf("job %s: renaming failed: %v", q.JobID, rerr)
+		}
 	}
 	finish(q, j, err, ffmpegErrors(errLines), func() map[string]any {
 		return map[string]any{"file": out, "files": 1}
@@ -1543,16 +1648,17 @@ func pickError(lines []string) string {
 	return ""
 }
 
-func removePartials(dir, name string) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, e := range entries {
-		n := e.Name()
-		if strings.HasPrefix(n, name) && (strings.Contains(n, ".part") || strings.HasSuffix(n, ".ytdl")) {
-			os.Remove(filepath.Join(dir, n))
-		}
+// workDir: this job's hidden folder for half-done files, inside the folder it saves to
+func workDir(q *Req, outDir string) string { return filepath.Join(outDir, "."+workName(q)) }
+
+// discardWork removes everything this job left behind: its hidden work folder, and finished files
+// still under the job's own work name (cancelled while they were being finished). Nothing else:
+// only names that start with this job's id are touched.
+func discardWork(outDir string, q *Req) {
+	os.RemoveAll(workDir(q, outDir))
+	left, _ := filepath.Glob(filepath.Join(outDir, globEscape(workName(q))+".*"))
+	for _, f := range left {
+		os.Remove(f)
 	}
 }
 
@@ -1574,7 +1680,9 @@ func stopJob(id string, pause bool) {
 	j.paused = pause
 	cmd := j.cmd
 	j.mu.Unlock()
+	lim.mu.Lock()        // under the lock, or a waiter between its check and its Wait() would miss it
 	lim.cond.Broadcast() // لو كان مستني في الطابور
+	lim.mu.Unlock()
 	if cmd != nil && cmd.Process != nil {
 		killTree(cmd)
 	}
@@ -1782,6 +1890,7 @@ func runJSON(q *Req, playlist bool) (*ytInfo, error) {
 	cmd := exec.CommandContext(ctx, tool("yt-dlp"), args...)
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUTF8=1")
 	hideWindow(cmd)
+	stopTreeOnTimeout(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

@@ -24,10 +24,11 @@ async def main():
         await o.wait_for_timeout(2500)
         j = (await jobs())[0]
         await M({'type': 'pauseJob', 'jobId': j['jobId']}); await o.wait_for_timeout(1200)
-        had = glob.glob(f'{OUT}/**/*.part', recursive=True)
+        had = glob.glob(f'{OUT}/**/*.part', recursive=True, include_hidden=True)
         await M({'type': 'cancelJob', 'jobId': j['jobId']}); await o.wait_for_timeout(1200)
-        j = (await jobs())[0]; left = glob.glob(f'{OUT}/**/*.part', recursive=True)
-        print('  pause → cancel:', j['state'], '· parts before', len(had), 'after', len(left)); fails += j['state'] != 'interrupted' or not had or bool(left)
+        j = (await jobs())[0]; left = glob.glob(f'{OUT}/**/*.part', recursive=True, include_hidden=True)
+        work = glob.glob(f'{OUT}/**/.hudhud-*', recursive=True, include_hidden=True)
+        print('  pause → cancel:', j['state'], '· parts before', len(had), 'after', len(left), '· work folders left', len(work)); fails += j['state'] != 'interrupted' or not had or bool(left) or bool(work)
         # a weird title: emoji, RTL, %, brackets, leading dot
         await o.evaluate("chrome.storage.local.set({jobs:[]})")
         await o.evaluate("(it)=>chrome.runtime.sendMessage({type:'downloadPage', tabId: 0, url: it.url.replace('slow','fast'), baseName: '.فيديو 🎬 100% [4K]'})", item(8))

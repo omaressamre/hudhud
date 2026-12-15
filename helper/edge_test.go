@@ -11,15 +11,17 @@ import (
 func TestSafeFileNameEdges(t *testing.T) {
 	for _, in := range []string{
 		"..", "...", ".hidden", "CON", "nul", "a/b\\c", "100% [Official] {4K}", "فيديو 🎬 جديد",
-		"‮evil‬", strings.Repeat("ع", 400), "  ", "name.", "COM1", "a:b*c?d\"e<f>g|h",
+		"‮evil‬", strings.Repeat("ع", 400), "  ", "name.", "COM1", "a:b*c?d\"e<f>g|h", "com4", "NUL.txt", "LPT9", "Con .mp4",
 	} {
 		got := safeFileName(in)
 		if strings.HasPrefix(got, ".") || strings.ContainsAny(got, `/\:*?"<>|`) {
 			t.Errorf("%q → %q", in, got)
 		}
-		switch strings.ToUpper(got) {
-		case "CON", "NUL", "COM1":
+		if winReserved(got) {
 			t.Errorf("%q → reserved %q", in, got)
+		}
+		if seg := cleanSegment(in); winReserved(seg) || len(seg) > 150 {
+			t.Errorf("folder %q → %q", in, seg)
 		}
 		if len(got) > 240 {
 			t.Errorf("%q → too long (%d)", in, len(got))
@@ -27,18 +29,25 @@ func TestSafeFileNameEdges(t *testing.T) {
 	}
 }
 
-// A paused job that's thrown away leaves no half files behind, and touches no one else's.
-func TestDiscardPaused(t *testing.T) {
+// A job that's thrown away (cancelled, failed, a paused one removed) leaves nothing of its own
+// behind, and touches nothing that isn't its own: not another download's .part, not the user's files.
+func TestDiscardWork(t *testing.T) {
 	d := t.TempDir()
 	q := &Req{JobID: "job-123-abc"}
 	w := workName(q)
-	for _, n := range []string{w + ".mp4.part", w + ".f137.mp4.part", w + ".mp4.ytdl", "hudhudother.mp4.part", "keep.mp4"} {
+	os.MkdirAll(workDir(q, d), 0o755)
+	for _, n := range []string{"." + w + "/" + w + ".f137.mp4.part", "." + w + "/" + w + ".f140.m4a", "." + w + "/" + w + ".mp4.ytdl",
+		w + ".mp4", w + ".ar.srt", "hudhudother.mp4.part", "keep.mp4", "PL holiday video.mp4.part"} {
 		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o644)
 	}
-	removePartials(d, w)
+	discardWork(d, q)
 	left, _ := os.ReadDir(d)
-	if len(left) != 2 {
-		t.Fatalf("left %v", left)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	if strings.Join(names, ",") != "PL holiday video.mp4.part,hudhudother.mp4.part,keep.mp4" {
+		t.Fatalf("left %v", names)
 	}
 }
 

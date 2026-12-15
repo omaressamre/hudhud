@@ -24,7 +24,7 @@ async def main():
         await o.wait_for_timeout(2500)
         j = (await jobs())[0]; before = j.get('percent', 0)
         await M({'type': 'pauseJob', 'jobId': j['jobId']}); await o.wait_for_timeout(1200)
-        j = (await jobs())[0]; parts = glob.glob(f'{OUT}/**/*.part', recursive=True)
+        j = (await jobs())[0]; parts = glob.glob(f'{OUT}/**/*.part', recursive=True, include_hidden=True)
         print('  paused:', j['state'], round(before), '% · .part kept:', bool(parts)); fails += j['state'] != 'paused' or not parts
         pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': 600})
         await pop.goto(f'chrome-extension://{ext}/popup.html'); await pop.wait_for_timeout(1500)

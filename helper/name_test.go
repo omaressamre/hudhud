@@ -22,7 +22,7 @@ func TestGiveRealName(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(d, "Facebook.mp4")); err != nil {
 		t.Fatal("the older file must stay")
 	}
-	for in, want := range map[string]string{`a/b:c*?"d`: "a b c d", "  title. ": "title", ".hidden": "hidden", "CON": "CON_", "": ""} {
+	for in, want := range map[string]string{`a/b:c*?"d`: "a b c d", "  title. ": "title", ".hidden": "hidden", "CON": "_CON", "": ""} {
 		if got := safeFileName(in); got != want {
 			t.Errorf("safeFileName(%q) = %q, want %q", in, got, want)
 		}
