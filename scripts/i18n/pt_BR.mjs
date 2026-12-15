@@ -121,6 +121,7 @@ export default {
   someFailed: "$1 não puderam começar",
   downloadClip: "Baixar trecho",
   jobClipping: "Recortando",
+  subsNotBurned: "Legendas não embutidas na imagem (o arquivo está ao lado)",
   clipBadge: "Trecho $1",
   optClipFast: "Recorte rápido de trechos",
   optClipFastDesc: "Sem recodificar, mas o trecho pode começar alguns segundos antes",

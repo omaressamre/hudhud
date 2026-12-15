@@ -49,7 +49,15 @@ function withTab(tabId, fn) {
       const changed = await fn(cur);
       if (changed !== false) {
         capTab(cur);
-        await chrome.storage.session.set({ [key]: cur });
+        try {
+          await chrome.storage.session.set({ [key]: cur });
+        } catch (e) {
+          // session storage is small (10 MB for every tab together): the pictures made from the video
+          // itself are what takes room, so this tab drops them and the list is still saved
+          if (!/quota/i.test(String(e?.message || e))) throw e;
+          dropThumbs(cur);
+          await chrome.storage.session.set({ [key]: cur });
+        }
         updateBadge(tabId, cur);
       }
       return cur;
@@ -57,6 +65,10 @@ function withTab(tabId, fn) {
     .catch((e) => console.warn('[Hudhud]', e));
   locks.set(tabId, next);
   return next;
+}
+
+function dropThumbs(cur) {
+  for (const i of Object.values(cur.items)) if (String(i.thumb || '').startsWith('data:')) delete i.thumb;
 }
 
 // A feed (X, Facebook) open for hours keeps adding videos: keep the newest 150 per tab (and the
@@ -116,9 +128,18 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 // ───────────── الاكتشاف من الشبكة ─────────────
-chrome.webRequest.onBeforeRequest.addListener(
-  (d) => { if (d.tabId >= 0 && d.frameId === 0) resetTab(d.tabId, d.url); },
-  { urls: ['<all_urls>'], types: ['main_frame'] }
+// A new page in the tab: its list starts empty. Only once the new page really answers: a link that turns
+// out to be a file download (or fails) leaves the page — and its list — where they were.
+chrome.webRequest.onResponseStarted.addListener(
+  (d) => {
+    if (d.tabId < 0 || d.frameId !== 0 || d.statusCode >= 300 && d.statusCode < 400) return;
+    const h = (name) => d.responseHeaders?.find((x) => x.name.toLowerCase() === name)?.value || '';
+    if (/^\s*attachment/i.test(h('content-disposition'))) return;
+    if (d.statusCode === 204 || d.statusCode === 205) return; // "no content": the browser stays on the page
+    resetTab(d.tabId, d.url);
+  },
+  { urls: ['<all_urls>'], types: ['main_frame'] },
+  ['responseHeaders']
 );
 
 chrome.webRequest.onHeadersReceived.addListener(
@@ -137,7 +158,9 @@ async function handleResponse(d) {
   await addItem(d.tabId, d.url, c, d.initiator || d.documentUrl);
 }
 
-async function addItem(tabId, rawUrl, c, origin) {
+// fromPage: the link came only from the page's elements (its code can list any address) and the browser
+// hasn't loaded it itself; such links are looked at without the person's cookies until it does
+async function addItem(tabId, rawUrl, c, origin, fromPage = false) {
   const url = c.url || rawUrl;
   const id = itemId(url);
   let isNew = false;
@@ -145,8 +168,10 @@ async function addItem(tabId, rawUrl, c, origin) {
     if (cur.children.includes(url)) return false;
     const ex = cur.items[id];
     if (ex) {
-      if (c.size && (!ex.size || c.size > ex.size)) { ex.size = c.size; return; }
-      return false;
+      let changed = false;
+      if (!fromPage && ex.pageOnly) { delete ex.pageOnly; changed = true; }
+      if (c.size && (!ex.size || c.size > ex.size)) { ex.size = c.size; changed = true; }
+      return changed ? undefined : false;
     }
     isNew = true;
     cur.items[id] = {
@@ -156,29 +181,30 @@ async function addItem(tabId, rawUrl, c, origin) {
       detectedAt: Date.now(),
       pending: c.kind !== 'direct' || !!c.split,
     };
+    if (fromPage) cur.items[id].pageOnly = true;
     if (c.split) Object.assign(cur.items[id], { split: true, track: c.track, height: c.height, assetId: c.assetId });
   });
-  if (isNew && c.split) inspectSplit(tabId, id, url);
-  if (isNew && c.kind === 'hls') inspectHls(tabId, id, url);
-  if (isNew && c.kind === 'dash') inspectDash(tabId, id, url);
+  if (isNew && c.split) inspectSplit(tabId, id, url, fromPage);
+  if (isNew && c.kind === 'hls') inspectHls(tabId, id, url, fromPage);
+  if (isNew && c.kind === 'dash') inspectDash(tabId, id, url, fromPage);
 }
 
 // the background shares the normal window's cookies: for a private (incognito) tab, send none
 const isPrivateTab = async (tabId) => !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito;
-const credFor = async (tabId) => ((await isPrivateTab(tabId)) ? 'omit' : 'include');
+const credFor = async (tabId, omit = false) => ((omit || (await isPrivateTab(tabId))) ? 'omit' : 'include');
 
-async function fetchText(url, tabId) {
-  const r = await fetch(url, { credentials: await credFor(tabId), cache: 'force-cache' });
+async function fetchText(url, tabId, omit = false) {
+  const r = await fetch(url, { credentials: await credFor(tabId, omit), cache: 'force-cache' });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
 
 // فيسبوك/انستجرام: نقرا أول 64KB من الملف عشان نعرف صورة ولا صوت والأبعاد والمدة
-async function inspectSplit(tabId, id, url) {
+async function inspectSplit(tabId, id, url, omit = false) {
   let info = null;
   try {
     const sep = url.includes('?') ? '&' : '?';
-    const r = await fetch(url + sep + 'bytestart=0&byteend=65535', { credentials: await credFor(tabId) });
+    const r = await fetch(url + sep + 'bytestart=0&byteend=65535', { credentials: await credFor(tabId, omit) });
     if (r.ok) info = sniffMp4(await r.arrayBuffer());
   } catch {}
   await withTab(tabId, (cur) => {
@@ -195,10 +221,10 @@ async function inspectSplit(tabId, id, url) {
   });
 }
 
-async function inspectHls(tabId, id, url) {
+async function inspectHls(tabId, id, url, omit = false) {
   await i18nReady;
   let parsed = null, failed = false;
-  try { parsed = parseM3U8(await fetchText(url, tabId), url); } catch { failed = true; }
+  try { parsed = parseM3U8(await fetchText(url, tabId, omit), url); } catch { failed = true; }
   await withTab(tabId, (cur) => {
     const it = cur.items[id];
     if (!it) return false;
@@ -217,16 +243,16 @@ async function inspectHls(tabId, id, url) {
       if (cur.children.includes(url) || parsed.subtitles) { delete cur.items[id]; return; }
       it.duration = parsed.duration;
       it.live = parsed.live;
-      if (parsed.encrypted === 'SAMPLE-AES' || parsed.encrypted === 'SAMPLE-AES-CTR') it.drm = true;
+      if (/^SAMPLE-AES/i.test(parsed.encrypted || '')) it.drm = true; // SAMPLE-AES, -CTR, -CENC: all DRM schemes
       else if (parsed.encrypted) it.encrypted = parsed.encrypted;
     }
   });
 }
 
-async function inspectDash(tabId, id, url) {
+async function inspectDash(tabId, id, url, omit = false) {
   await i18nReady;
   let text = null;
-  try { text = await fetchText(url, tabId); } catch {}
+  try { text = await fetchText(url, tabId, omit); } catch {}
   await withTab(tabId, (cur) => {
     const it = cur.items[id];
     if (!it) return false;
@@ -255,7 +281,7 @@ async function addElementUrls(tabId, urls) {
       if (/\.(ts|m4s)(\?|$)/i.test(url)) continue;
       c = { kind: 'direct', mime: 'video/mp4', size: null };
     }
-    await addItem(tabId, url, c, null);
+    await addItem(tabId, url, c, null, true);
   }
 }
 
@@ -433,7 +459,8 @@ async function makeThumbs({ tabId }) {
     await ensureOffscreen();
     const priv = !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito; // no fetching with the normal window's cookies
     const jobKey = `thumbs-${tabId}`;
-    await addHeaderRule(jobKey, pageUrl, items.flatMap(mediaUrlsOf));
+    // the page's Referer only for links the browser itself loaded for this page
+    await addHeaderRule(jobKey, pageUrl, items.filter((i) => !i.pageOnly).flatMap(mediaUrlsOf));
     const queue = [...items];
     const worker = async () => {
       while (queue.length) {
@@ -443,7 +470,7 @@ async function makeThumbs({ tabId }) {
           try {
             thumb = await chrome.runtime.sendMessage({
               target: 'offscreen', type: 'thumb',
-              item: { kind: it.kind, url: it.url, mime: it.mime, split: !!it.split, variants: it.variants || null },
+              item: { kind: it.kind, url: it.url, mime: it.mime, split: !!it.split, variants: it.variants || null, omit: !!it.pageOnly },
             });
           } catch {}
         }
@@ -480,6 +507,11 @@ function updateJobs(fn) {
 
 function finishJob(j, state, extra = {}) {
   Object.assign(j, extra, { state, endedAt: Date.now() });
+  // nobody runs it any more: its header rule and any pieces the in-browser downloader kept go too
+  if (j.lost) {
+    removeHeaderRule(j.jobId);
+    if (j.mode === 'hls') chrome.runtime.sendMessage({ target: 'offscreen', type: 'hls-cleanup', jobId: j.jobId }).catch(() => {});
+  }
   if (state === 'complete') j.percent = 100;
   if (j.incognito) setTimeout(forgetPrivateJobs, 1000); // the private window may already be closed
   if (handOffToHelper(j)) return; // no error notification: the helper takes it from here
@@ -524,12 +556,14 @@ function notify(j) {
 }
 function showNotification(j) {
   const ok = j.state === 'complete';
-  const name = String(j.file || j.path || '').split(/[\\/]/).pop();
+  // a private window's download: the system keeps notifications after the window closes, so no file name
+  const name = j.incognito ? '' : String(j.file || j.path || '').split(/[\\/]/).pop();
   const opts = {
     type: 'basic',
     iconUrl: ok ? 'icons/notify-done.png' : 'icons/notify-error.png',
     title: ok ? t('notifDone') : t('notifFailed'),
-    message: ok ? (j.files > 1 ? `${name} (${tn('filesN', j.files)})` : name) : `${name}\n${friendlyError(j.error, t, installer())}`.slice(0, 250),
+    message: ok ? (j.files > 1 ? `${name} (${tn('filesN', j.files)})`.trim() : name || t('notifDone'))
+      : `${name ? name + '\n' : ''}${friendlyError(j.error, t, installer())}`.slice(0, 250),
     priority: 0,
   };
   // Firefox rejects the buttons key (even when undefined), and throws synchronously
@@ -685,7 +719,7 @@ function slimItem(item) {
   return rest;
 }
 
-async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null }) {
+async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null, incognito: wasPrivate = false, cookieStoreId = undefined }) {
   if (clip && !(clip.end > clip.start && clip.start >= 0)) clip = null;
   if (clip) {
     engineId = 'native'; // only the helper cuts
@@ -698,9 +732,13 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   // a site that already refused a browser download (TikTok & co.) goes straight to the helper,
   // instead of a failed try that can leave a "Save as… .htm" window behind
   if ((engineId || settings.defaultEngine) === 'browser' && !item.live && (await refusesBrowser(pageUrl, item.url)) && (await nativeInfo())) engineId = 'native';
-  const privateTab = tabId != null && tabId >= 0 && !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito;
-  // a private window's HLS / split video: the helper can use that window's own cookies, the browser engine can't
-  if ((engineId || settings.defaultEngine) === 'browser' && privateTab && (item.kind === 'hls' || item.split) && !item.live && (await nativeInfo())) engineId = 'native';
+  // a retry keeps what the first try was: private stays private even after its tab has closed
+  const privateTab = wasPrivate || (tabId != null && tabId >= 0 && !!(await chrome.tabs.get(tabId).catch(() => null))?.incognito);
+  const storeId = cookieStoreId || (await cookieStoreFor(tabId));
+  // a private window's video: the helper can use that window's own cookies and leaves nothing in the
+  // browser's download history; the browser engine can't (Chrome, and HLS / split video everywhere)
+  if ((engineId || settings.defaultEngine) === 'browser' && privateTab && !item.live
+      && (item.kind === 'hls' || item.split || (!IS_FIREFOX && item.kind === 'direct')) && (await nativeInfo())) engineId = 'native';
   const engine = getEngine(engineId || settings.defaultEngine) || getEngine('browser');
   if (!engine.canHandle(item)) {
     throw new Error(item.kind === 'direct' ? t('errEngineUnavailable') : t('errNeedsHelper', installer()));
@@ -732,7 +770,8 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
     quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : (item.variants?.[variant]?.label || ''),
-    req: { tabId, item: slimItem(item), baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip },
+    req: { tabId, item: slimItem(item), baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip,
+      ...(incognito ? { incognito: true } : {}), ...(storeId ? { cookieStoreId: storeId } : {}) },
     clip: clip && !playlist ? clip : undefined,
     noAudio: false,
     state: 'in_progress', percent: 0, startedAt: Date.now(),
@@ -741,7 +780,7 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
-    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip, tabId, incognito });
+    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip, tabId, incognito, cookieStoreId: storeId });
     if (res.queued) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.queued = true; });
     if (res.downloadId != null) {
       const [d] = await chrome.downloads.search({ id: res.downloadId });
@@ -861,7 +900,7 @@ function flushProgress() {
     for (const [id, data] of batch) {
       const j = jobs.find((x) => x.jobId === id);
       // marked lost a moment too early (the helper was slow to answer): it's running after all
-      if (j && j.state === 'interrupted' && j.error === t('jobLost')) { j.state = 'in_progress'; delete j.error; delete j.endedAt; }
+      if (j && j.state === 'interrupted' && j.lost) { j.state = 'in_progress'; delete j.error; delete j.endedAt; delete j.lost; }
       if (j && j.state === 'in_progress') Object.assign(j, data);
     }
   });
@@ -879,7 +918,7 @@ const onJobEvent = (m) => updateJobs((jobs) => {
   const j = jobs.find((x) => x.jobId === m.jobId);
   if (!j) return;
   // marked lost a moment too early (the helper was slow to answer): it's running after all
-  if ((m.event === 'progress' || m.event === 'started' || m.event === 'title') && j.state === 'interrupted' && j.error === t('jobLost')) { j.state = 'in_progress'; delete j.error; delete j.endedAt; }
+  if ((m.event === 'progress' || m.event === 'started' || m.event === 'title') && j.state === 'interrupted' && j.lost) { j.state = 'in_progress'; delete j.error; delete j.endedAt; delete j.lost; }
   switch (m.event) {
     case 'queued': j.queued = true; break;
     case 'started': j.dir = m.dir; j.queued = false; break;
@@ -893,7 +932,7 @@ const onJobEvent = (m) => updateJobs((jobs) => {
         if (clean) j.path = j.path.replace(/[^/]*(\.[^./]+)$/, (_, ext) => clean + ext);
       }
       break;
-    case 'done': finishJob(j, 'complete', { file: m.file || j.file, files: m.files }); break;
+    case 'done': finishJob(j, 'complete', { file: m.file || j.file, files: m.files, ...(m.warning ? { warning: String(m.warning) } : {}) }); break;
     case 'error': finishJob(j, 'interrupted', { error: m.message }); break;
     case 'canceled': finishJob(j, 'interrupted', { error: 'CANCELED' }); break;
     case 'paused': j.state = 'paused'; j.queued = false; j.speed = ''; j.eta = ''; break;
@@ -980,12 +1019,16 @@ async function onHlsMessage(m) {
     removeHeaderRule(m.jobId);
     const { jobs = [] } = await chrome.storage.local.get('jobs');
     const j = jobs.find((x) => x.jobId === m.jobId);
-    if (!j) return chrome.runtime.sendMessage({ target: 'offscreen', type: 'hls-cleanup', jobId: m.jobId }).catch(() => {});
+    // canceled or removed while the last piece was being put together: nothing to save
+    // (one marked lost too early is still wanted: it was running after all)
+    if (!j || (j.state !== 'in_progress' && !j.lost)) return chrome.runtime.sendMessage({ target: 'offscreen', type: 'hls-cleanup', jobId: m.jobId }).catch(() => {});
     const path = j.path.replace(/\.[^./]+$/, '.' + m.ext);
     try {
-      const downloadId = await chrome.downloads.download({ url: m.url, filename: path, conflictAction: 'uniquify', saveAs: false });
+      const downloadId = await chrome.downloads.download({ url: m.url, filename: path, conflictAction: 'uniquify', saveAs: false,
+        ...(j.incognito && IS_FIREFOX ? { incognito: true } : {}) });
       await updateJobs((list) => {
         const x = list.find((y) => y.jobId === m.jobId);
+        if (x && x.lost) { x.state = 'in_progress'; delete x.error; delete x.endedAt; delete x.lost; }
         if (x) { Object.assign(x, { downloadId, path, percent: 100, speed: '', eta: '', note: m.note || '', converted: !!m.converted }); applyEarlyDownload(x); }
       });
     } catch (e) {
@@ -1169,15 +1212,15 @@ async function reconcileJobs() {
     for (const j of list) {
       if (!old(j)) continue;
       if (j.engine === 'native') {
-        if (nativeIds && !nativeIds.has(j.jobId)) finishJob(j, 'interrupted', { error: t('jobLost') });
+        if (nativeIds && !nativeIds.has(j.jobId)) finishJob(j, 'interrupted', { error: t('jobLost'), lost: true });
       } else if (j.downloadId != null) {
         if (!(j.jobId in dl)) continue; // got its download only after we looked: it's alive
         const d = dl[j.jobId];
-        if (!d) finishJob(j, 'interrupted', { error: t('jobLost') });
+        if (!d) finishJob(j, 'interrupted', { error: t('jobLost'), lost: true });
         else if (d.state === 'complete') finishJob(j, 'complete', { file: d.filename });
-        else if (d.state === 'interrupted') finishJob(j, 'interrupted', { error: d.error || t('jobLost') });
+        else if (d.state === 'interrupted') finishJob(j, 'interrupted', { error: d.error || t('jobLost'), ...(d.error ? {} : { lost: true }) });
       } else if (j.mode === 'hls' ? liveHls && !liveHls.has(j.jobId) : Date.now() - (j.startedAt || 0) > 120_000) {
-        finishJob(j, 'interrupted', { error: t('jobLost') });
+        finishJob(j, 'interrupted', { error: t('jobLost'), lost: true });
       }
     }
   });
@@ -1223,7 +1266,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // (its manifest gets this key, never the shipped one) lets that through
     || (TEST_BRIDGE && /^http:\/\/127\.0\.0\.1:\d+\//.test(sender.url || ''));
   if (!own) {
-    if (msg.type === 'elements' && sender.tab) addElementUrls(sender.tab.id, Array.isArray(msg.urls) ? msg.urls.filter((u) => typeof u === 'string' && /^https?:/i.test(u)).slice(0, 200) : []);
+    if (msg.type === 'elements' && sender.tab) addElementUrls(sender.tab.id, Array.isArray(msg.urls) ? msg.urls.filter((u) => typeof u === 'string' && u.length <= 2048 && /^https?:/i.test(u)).slice(0, 200) : []);
     else if (msg.type === 'scheme') setScheme(!!msg.dark);
     return false;
   }

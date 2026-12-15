@@ -215,8 +215,28 @@ func send(v any) {
 		return
 	}
 	if len(b) > 1_000_000 { // the browser closes the connection on anything bigger
-		log.Printf("dropped a %d-byte message", len(b))
-		return
+		log.Printf("a %d-byte message was too big to send", len(b))
+		m, _ := v.(map[string]any)
+		if m == nil {
+			return
+		}
+		// still answer: the request or the job must not wait for ever
+		small := map[string]any{}
+		for _, k := range []string{"id", "jobId", "event"} {
+			if x, ok := m[k]; ok {
+				small[k] = x
+			}
+		}
+		if _, isReply := m["id"]; isReply {
+			small["ok"] = false
+			small["error"] = "response too large"
+		} else if m["event"] == "error" || m["event"] == "done" {
+			small["event"] = "error"
+			small["message"] = "message too large"
+		} else {
+			return
+		}
+		b, _ = json.Marshal(small)
 	}
 	outMu.Lock()
 	defer outMu.Unlock()
@@ -302,10 +322,17 @@ func main() {
 			}
 			break
 		}
-		go handle(q)
+		if q.Cmd == "download" || q.Cmd == "merge" {
+			handle(q) // in the order they came: the waiting line keeps that order
+		} else {
+			go handle(q)
+		}
 	}
-	// المتصفح قفل الاتصال: نسيب التحميلات الشغالة تكمّل (على كل الأنظمة)
+	// المتصفح قفل الاتصال: نسيب التحميلات الشغالة تكمّل (على كل الأنظمة)، واللي لسه مستني ما يبدأش
 	gone.Store(true)
+	lim.mu.Lock()
+	lim.cond.Broadcast()
+	lim.mu.Unlock()
 	wg.Wait()
 	log.Println("exit")
 }
@@ -342,7 +369,10 @@ func handle(q *Req) {
 		cancelJob(q.JobID)
 		reply(q.ID, nil)
 	case "pause":
-		stopJob(q.JobID, true)
+		if !stopJob(q.JobID, true) {
+			reply(q.ID, map[string]any{"ignored": "finishing"}) // almost done: it finishes instead
+			return
+		}
 		reply(q.ID, nil)
 	case "discard":
 		// a paused download that's being cancelled or removed: its half files go too
@@ -750,7 +780,7 @@ func formatFor(q *Req) string {
 }
 
 func commonArgs(q *Req, cookieFile string) []string {
-	args := []string{"--no-color", "--encoding", "utf-8"}
+	args := []string{"--ignore-config", "--no-color", "--encoding", "utf-8"}
 	if q.Playlist {
 		args = append(args, "--yes-playlist")
 	} else {
@@ -946,7 +976,16 @@ func enqueue(q *Req) (string, bool, error) {
 			}
 			jobsMu.Unlock()
 		}()
-		if !lim.acquire(q.JobID, j.isCanceled, func() { event(q.JobID, "queued", nil) }) {
+		defer func() { // one job's bug must not take every other download down with the helper
+			if r := recover(); r != nil {
+				log.Printf("job %s panic: %v", q.JobID, r)
+				event(q.JobID, "error", map[string]any{"message": fmt.Sprintf("internal error: %v", r)})
+			}
+		}()
+		// a job still waiting when the browser has gone never starts: nobody could see or stop it,
+		// and the extension will offer it again
+		stop := func() bool { return j.isCanceled() || gone.Load() }
+		if !lim.acquire(q.JobID, stop, func() { event(q.JobID, "queued", nil) }) {
 			event(q.JobID, stopEvent(j), nil)
 			return
 		}
@@ -985,29 +1024,71 @@ func startProc(j *job, cmd *exec.Cmd) (io.Reader, io.Reader, error) {
 
 var errCanceled = errors.New("canceled")
 
+// waitJob waits for the job's program and forgets it: once it has ended, its process number can be
+// given to another program, and a cancel must never aim at that one
+func waitJob(j *job, cmd *exec.Cmd) error {
+	err := cmd.Wait()
+	j.mu.Lock()
+	if j.cmd == cmd {
+		j.cmd = nil
+	}
+	j.mu.Unlock()
+	return err
+}
+
 // بيقرا stdout و stderr سطر بسطر لحد ما العملية تخلص
 func pump(stdout, stderr io.Reader, onLine func(line, src string)) {
 	var mu sync.Mutex
 	scan := func(r io.Reader, src string, done chan struct{}) {
 		defer close(done)
-		sc := bufio.NewScanner(r)
-		sc.Buffer(make([]byte, 64*1024), 1<<20)
-		sc.Split(scanLinesCR)
-		for sc.Scan() {
-			line := strings.TrimRight(sc.Text(), "\r ")
-			if line == "" {
-				continue
+		readLines(r, func(line string) {
+			if line = strings.TrimRight(line, "\r "); line == "" {
+				return
 			}
 			mu.Lock()
 			onLine(line, src)
 			mu.Unlock()
-		}
+		})
 	}
 	d1, d2 := make(chan struct{}), make(chan struct{})
 	go scan(stdout, "stdout", d1)
 	go scan(stderr, "stderr", d2)
 	<-d1
 	<-d2
+}
+
+// readLines calls fn for each line (ending at \n or \r) until r ends. A line longer than 64 KB (a
+// page can make a title that long) is cut there and the rest of it skipped — but the output keeps
+// being read, so the program writing it never blocks on a full pipe.
+func readLines(r io.Reader, fn func(string)) {
+	br := bufio.NewReaderSize(r, 64*1024)
+	var line []byte
+	skipping := false
+	for {
+		b, err := br.ReadByte()
+		if err != nil {
+			if len(line) > 0 && !skipping {
+				fn(string(line))
+			}
+			return
+		}
+		if b == '\n' || b == '\r' {
+			if !skipping {
+				fn(string(line))
+			}
+			line, skipping = line[:0], false
+			continue
+		}
+		if skipping {
+			continue
+		}
+		if len(line) >= 64*1024 {
+			fn(string(line)) // what fits; the rest of this line is dropped
+			line, skipping = line[:0], true
+			continue
+		}
+		line = append(line, b)
+	}
 }
 
 // scanLinesCR: lines end at \n or \r (ffmpeg rewrites its progress line with \r)
@@ -1023,7 +1104,36 @@ func scanLinesCR(data []byte, atEOF bool) (int, []byte, error) {
 	return 0, nil, nil
 }
 
+// claimWork makes this helper the owner of the job's work folder. Another helper (the browser
+// reconnected while this download kept going) that still runs the same job owns it: then false.
+func claimWork(q *Req, outDir string) bool {
+	dir := workDir(q, outDir)
+	os.MkdirAll(dir, 0o755)
+	owner := filepath.Join(dir, ".owner")
+	if b, err := os.ReadFile(owner); err == nil {
+		if pid, _ := strconv.Atoi(strings.TrimSpace(string(b))); pid > 0 && pid != os.Getpid() && pidAlive(pid) {
+			return false
+		}
+	}
+	os.WriteFile(owner, []byte(strconv.Itoa(os.Getpid())), 0o644)
+	return true
+}
+
+// ownedElsewhere: another running helper is working in this job's folder
+func ownedElsewhere(q *Req, outDir string) bool {
+	b, err := os.ReadFile(filepath.Join(workDir(q, outDir), ".owner"))
+	if err != nil {
+		return false
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	return pid > 0 && pid != os.Getpid() && pidAlive(pid)
+}
+
 func runYtdlp(q *Req, j *job, outDir, name string) {
+	if !claimWork(q, outDir) {
+		event(q.JobID, "error", map[string]any{"message": tr("التحميل ده لسه شغال في الخلفية من قبل ما المتصفح يعيد الاتصال. استنى يخلص أو جرّب كمان شوية", "this download is still running in the background from before the browser reconnected; wait for it or try again in a moment")})
+		return
+	}
 	cookieFile, err := writeCookies(q.Cookies)
 	if err != nil {
 		event(q.JobID, "error", map[string]any{"message": err.Error()})
@@ -1129,7 +1239,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 			}
 		}
 	})
-	err = cmd.Wait()
+	err = waitJob(j, cmd)
 	// Some servers (LinkedIn) send a plain video with a type like "video/iso.segment"; yt-dlp then
 	// refuses the odd extension for safety. A single direct link doesn't need yt-dlp: ffmpeg saves it.
 	if err != nil && !j.isCanceled() && !q.Playlist && unsafeExt(errLines) && tool("ffmpeg") != "" {
@@ -1154,10 +1264,18 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		j.finishing = true
 		j.mu.Unlock()
 	}
+	// yt-dlp said it was fine but saved nothing (filtered out, already in an archive…): not "done"
+	if err == nil && !q.Playlist && len(files) == 0 && !j.isCanceled() {
+		err = errors.New(tr("ماتحفظش أي ملف للفيديو ده", "nothing was saved for this video"))
+	}
 	// subtitles drawn into the picture: one more ffmpeg pass over the finished video
+	warning := ""
 	if err == nil && q.SubMode == "burn" && q.Subs && !q.Playlist && q.AudioFormat == "" && !q.AudioOnly && len(files) > 0 && !j.isCanceled() {
-		if berr := burnSubs(q, j, files[len(files)-1]); berr != nil && !j.isCanceled() {
+		if out, berr := burnSubs(q, j, files[len(files)-1]); berr == nil {
+			files[len(files)-1] = out
+		} else if !j.isCanceled() {
 			log.Printf("job %s: burning subtitles failed: %v", q.JobID, berr) // the video is still there, with its .srt next to it
+			warning = "subsNotBurned"
 		}
 	}
 	// the real name: the one asked for, else the video's title; "name (2)" if that file is already there
@@ -1180,6 +1298,9 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 	}
 	finish(q, j, err, errLines, func() map[string]any {
 		out := map[string]any{"files": len(files)}
+		if warning != "" {
+			out["warning"] = warning
+		}
 		switch {
 		case q.Playlist && len(files) > 0:
 			out["file"] = filepath.Dir(files[0])
@@ -1470,7 +1591,7 @@ func runMerge(q *Req, j *job, outDir, name string) {
 			event(q.JobID, "progress", ev)
 		}
 	})
-	err = cmd.Wait()
+	err = waitJob(j, cmd)
 	if err == nil && !j.isCanceled() {
 		if final, rerr := giveRealName(outDir, workName(q), name, out); rerr == nil && final != "" {
 			out = final
@@ -1485,23 +1606,23 @@ func runMerge(q *Req, j *job, outDir, name string) {
 
 // burnSubs draws the video's .srt into the picture (re-encodes the video, keeps the sound).
 // It works in the video's folder with a plain file name, so no path ever needs escaping for ffmpeg's filter.
-func burnSubs(q *Req, j *job, video string) error {
+func burnSubs(q *Req, j *job, video string) (string, error) {
 	ff := tool("ffmpeg")
 	if ff == "" {
-		return errors.New("ffmpeg missing")
+		return "", errors.New("ffmpeg missing")
 	}
 	dir, base := filepath.Dir(video), strings.TrimSuffix(filepath.Base(video), filepath.Ext(video))
 	subs, _ := filepath.Glob(filepath.Join(dir, globEscape(base)+".*.srt"))
 	if len(subs) == 0 {
-		return errors.New("no subtitle file")
+		return "", errors.New("no subtitle file")
 	}
 	tmpSub := filepath.Join(dir, workName(q)+"-subs.srt") // per job: two burns in one folder don't meet
 	data, err := os.ReadFile(subs[0])
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := os.WriteFile(tmpSub, data, 0o644); err != nil {
-		return err
+		return "", err
 	}
 	defer os.Remove(tmpSub)
 	tmpOut := filepath.Join(dir, workName(q)+"-burn.mp4")
@@ -1511,14 +1632,15 @@ func burnSubs(q *Req, j *job, video string) error {
 	cmd.Dir = dir
 	stdout, stderr, err := startProc(j, cmd)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var durMu sync.Mutex
 	var duration float64
+	errDone := make(chan struct{})
 	go func() {
-		sc := bufio.NewScanner(stderr)
-		for sc.Scan() {
-			if m := durRe.FindStringSubmatch(sc.Text()); m != nil {
+		defer close(errDone)
+		readLines(stderr, func(line string) {
+			if m := durRe.FindStringSubmatch(line); m != nil {
 				h, _ := strconv.ParseFloat(m[1], 64)
 				mi, _ := strconv.ParseFloat(m[2], 64)
 				se, _ := strconv.ParseFloat(m[3], 64)
@@ -1528,34 +1650,42 @@ func burnSubs(q *Req, j *job, video string) error {
 				}
 				durMu.Unlock()
 			}
-		}
+		})
 	}()
-	sc := bufio.NewScanner(stdout)
 	last := time.Time{}
-	for sc.Scan() {
-		k, v, ok := strings.Cut(sc.Text(), "=")
+	readLines(stdout, func(line string) {
+		k, v, ok := strings.Cut(line, "=")
 		durMu.Lock()
 		d := duration
 		durMu.Unlock()
 		if !ok || (k != "out_time_us" && k != "out_time_ms") || d <= 0 || time.Since(last) < 400*time.Millisecond {
-			continue
+			return
 		}
 		us, _ := strconv.ParseFloat(v, 64)
 		last = time.Now()
 		event(q.JobID, "progress", map[string]any{"percent": min(99.0, us/1e6/d*100), "stage": "burn", "speed": "", "eta": ""})
-	}
-	if err := cmd.Wait(); err != nil {
+	})
+	<-errDone // all of ffmpeg's output read before waiting on it
+	if err := waitJob(j, cmd); err != nil {
 		os.Remove(tmpOut)
-		return err
+		return "", err
 	}
-	if err := os.Rename(tmpOut, video); err != nil {
+	// the new picture is H.264 in MP4: a .webm/.mkv source becomes .mp4 (never MP4 data under .webm)
+	dst := video
+	if ext := filepath.Ext(video); !strings.EqualFold(ext, ".mp4") {
+		dst = strings.TrimSuffix(video, ext) + ".mp4"
+	}
+	if err := os.Rename(tmpOut, dst); err != nil {
 		os.Remove(tmpOut)
-		return err
+		return "", err
+	}
+	if dst != video {
+		os.Remove(video)
 	}
 	for _, s := range subs {
 		os.Remove(s) // drawn into the picture now
 	}
-	return nil
+	return dst, nil
 }
 
 // globEscape: a file name used as a literal inside filepath.Glob
@@ -1655,6 +1785,9 @@ func workDir(q *Req, outDir string) string { return filepath.Join(outDir, "."+wo
 // still under the job's own work name (cancelled while they were being finished). Nothing else:
 // only names that start with this job's id are touched.
 func discardWork(outDir string, q *Req) {
+	if ownedElsewhere(q, outDir) {
+		return // another helper is still using these files
+	}
 	os.RemoveAll(workDir(q, outDir))
 	left, _ := filepath.Glob(filepath.Join(outDir, globEscape(workName(q))+".*"))
 	for _, f := range left {
@@ -1664,17 +1797,18 @@ func discardWork(outDir string, q *Req) {
 
 func cancelJob(id string) { stopJob(id, false) }
 
-func stopJob(id string, pause bool) {
+// stopJob cancels (or pauses) a job; false when a pause came too late (the job is being finished)
+func stopJob(id string, pause bool) bool {
 	jobsMu.Lock()
 	j := jobs[id]
 	jobsMu.Unlock()
 	if j == nil {
-		return
+		return true
 	}
 	j.mu.Lock()
 	if pause && j.finishing {
 		j.mu.Unlock()
-		return // almost done: let it finish
+		return false // almost done: let it finish
 	}
 	j.canceled = true
 	j.paused = pause
@@ -1683,9 +1817,12 @@ func stopJob(id string, pause bool) {
 	lim.mu.Lock()        // under the lock, or a waiter between its check and its Wait() would miss it
 	lim.cond.Broadcast() // لو كان مستني في الطابور
 	lim.mu.Unlock()
+	// only a program that is still running: after it ended, its process number can already belong
+	// to something else (Windows reuses them quickly)
 	if cmd != nil && cmd.Process != nil {
 		killTree(cmd)
 	}
+	return true
 }
 
 // ───────────── فحص الصفحة (yt-dlp -J) ─────────────

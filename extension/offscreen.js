@@ -326,7 +326,7 @@ async function runMerge(msg) {
 // بنحمّل أول حتة صغيرة بس (مش الفيديو كله) ونشغّلها في <video> مخفي وناخد منها صورة.
 
 async function fetchHead(url, maxBytes, signal, useRange = true) {
-  const r = await fetch(url, { credentials: 'include', signal, headers: useRange ? { Range: `bytes=0-${maxBytes - 1}` } : undefined });
+  const r = await fetch(url, { credentials: cred(signal), signal, headers: useRange ? { Range: `bytes=0-${maxBytes - 1}` } : undefined });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   // لو السيرفر تجاهل الـRange، بنقطع القراية بعد الحجم المطلوب
   const reader = r.body.getReader();
@@ -436,6 +436,8 @@ async function hlsThumbBlob(url, signal) {
 
 async function makeThumb(item) {
   const signal = AbortSignal.timeout(20_000);
+  // a link only the page's code listed (the browser never loaded it): fetched without the person's cookies
+  if (item.omit) privateSignals.add(signal);
   let blob;
   if (item.kind === 'hls') {
     blob = await hlsThumbBlob(item.url, signal);

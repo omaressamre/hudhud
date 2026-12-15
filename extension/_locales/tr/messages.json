@@ -356,6 +356,9 @@
   "jobClipping": {
     "message": "Kesiliyor"
   },
+  "subsNotBurned": {
+    "message": "Altyazı videoya yakılamadı (dosyası yanında)"
+  },
   "clipBadge": {
     "message": "Klip $1"
   },

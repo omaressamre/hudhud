@@ -167,7 +167,7 @@ export const nativeEngine = {
     return !item.drm;
   },
 
-  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '', clip = null, tabId = null }) {
+  async download(item, { jobId, relDir, baseName, variant = 0, pageUrl, settings, audioOnly, audioFormat, playlist, subLang = '', subMode = '', clip = null, tabId = null, incognito = false, cookieStoreId = undefined }) {
     const common = {
       jobId,
       referer: pageUrl && pageUrl !== item.url ? pageUrl : '',
@@ -191,7 +191,12 @@ export const nativeEngine = {
         audioOnly: !!audioOnly || !!item.audioOnly,
         audioFormat: audioFormat || '',
         playlist: !!playlist,
-        cookies: await cookiesFor([item.url, pageUrl], await cookieStoreFor(tabId)),
+        cookies: await (async () => {
+          const store = cookieStoreId || (await cookieStoreFor(tabId));
+          // private, but that window's cookies are gone: none at all rather than the normal window's
+          if (incognito && !store) return '';
+          return cookiesFor([item.url, pageUrl], store);
+        })(),
         // a language picked on the card wins over the settings ("none" picked → no subtitles)
         subs: subLang ? subLang !== 'none' : !!settings.subs,
         subLangs: subLang && subLang !== 'none' ? subLang : settings.subLangs || '',

@@ -1,5 +1,6 @@
 // محرك المتصفح: بيحمّل جوه كروم/إيدج نفسه من غير أي برنامج خارجي.
 import { t } from '../lib/i18n.js';
+import { IS_FIREFOX } from '../lib/platform.js';
 // - ملفات مباشرة (mp4/webm/...): chrome.downloads على طول، والكوكيز بتتبعت تلقائياً.
 // - فيسبوك/انستجرام (صورة + صوت منفصلين): offscreen بيدمجهم في MP4 واحد (lib/mp4merge.js).
 // - HLS: offscreen document بيجمع الـsegments (وبيفك تشفير AES-128) في ملف واحد على OPFS،
@@ -135,6 +136,8 @@ export const browserEngine = {
       filename: path,
       conflictAction: 'uniquify',
       saveAs: false,
+      // Firefox: with the private window's cookies, and kept out of the normal download history
+      ...(incognito && IS_FIREFOX ? { incognito: true } : {}),
     });
     return { downloadId };
   },

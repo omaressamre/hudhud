@@ -84,6 +84,9 @@ func openFolder(dir string) error {
 }
 
 func revealPath(p string, isDir bool) error {
+	if isDir && runtime.GOOS == "darwin" && strings.HasSuffix(strings.TrimRight(p, "/"), ".app") {
+		return startDetached("open", "-R", p) // show an app bundle in Finder, never start it
+	}
 	if isDir {
 		return openFolder(p)
 	}
@@ -154,4 +157,10 @@ func freeBytes(dir string) (uint64, error) {
 		return 0, err
 	}
 	return uint64(st.Bavail) * uint64(st.Bsize), nil
+}
+
+// pidAlive: a process with this number exists
+func pidAlive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
 }

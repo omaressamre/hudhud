@@ -24,7 +24,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -93,17 +92,6 @@ func osLabel() string {
 
 // legacyAssetName is the package name used up to 0.9.3 (still published for older helpers).
 func legacyAssetName() string { return "hudhud-helper-" + osLabel() + ".zip" }
-
-// packageAsset picks this platform's package from a release: hudhud-vX.Y.Z-<os>.zip, or the legacy name.
-func (r *release) packageAsset() (name, url string) {
-	re := regexp.MustCompile(`^hudhud-v[0-9][0-9.]*-` + osLabel() + `\.zip$`)
-	for _, a := range r.Assets {
-		if re.MatchString(a.Name) {
-			return a.Name, a.URL
-		}
-	}
-	return legacyAssetName(), r.asset(legacyAssetName())
-}
 
 // helperEntry is the path of this platform's helper binary inside the release zip.
 func helperEntry() string {
@@ -287,7 +275,10 @@ func selfUpdate(helperOnly bool) (map[string]any, error) {
 	if !newerVersion(latest, Version) { // never "update" to the same or an older version
 		return nil, errors.New(tr("عندك آخر إصدار", "you already have the latest version"))
 	}
-	pkgName, zipURL := rel.packageAsset()
+	// the package must be the one named for this exact version: its name is in the signed checksums,
+	// so an old signed package can't be passed off under a newer tag
+	pkgName := "hudhud-v" + latest + "-" + osLabel() + ".zip"
+	zipURL := rel.asset(pkgName)
 	sumsURL := rel.asset("SHA256SUMS.txt")
 	sigURL := rel.asset("SHA256SUMS.txt.sig")
 	if sigURL == "" {

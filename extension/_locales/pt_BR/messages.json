@@ -356,6 +356,9 @@
   "jobClipping": {
     "message": "Recortando"
   },
+  "subsNotBurned": {
+    "message": "Legendas não embutidas na imagem (o arquivo está ao lado)"
+  },
   "clipBadge": {
     "message": "Trecho $1"
   },

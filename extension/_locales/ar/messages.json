@@ -132,7 +132,7 @@
     "message": "لقى في الصفحة"
   },
   "removeFailed": {
-    "message": "امسح الفاشلة ($1)"
+    "message": "شيل الفاشلة من القايمة ($1)"
   },
   "removedOne": {
     "message": "اتمسح تحميل واحد"
@@ -195,16 +195,16 @@
     "message": "افتح الفيديو في تاب جديد"
   },
   "selectDownloads": {
-    "message": "اختار تحميلات وامسحها…"
+    "message": "اختار تحميلات تشيلها من القايمة…"
   },
   "clearFinished": {
-    "message": "امسح اللي خلصت"
+    "message": "شيل اللي خلصت من القايمة"
   },
   "clearFailed": {
-    "message": "امسح الفاشلة"
+    "message": "شيل الفاشلة من القايمة"
   },
   "clearAll": {
-    "message": "امسح كل التحميلات"
+    "message": "شيل كل التحميلات من القايمة"
   },
   "checkingUpdates": {
     "message": "بدوّر على تحديث…"
@@ -213,7 +213,7 @@
     "message": "اخترت $1"
   },
   "removeSelected": {
-    "message": "امسح المحدد"
+    "message": "شيل المحدد من القايمة"
   },
   "newVersionOut": {
     "message": "فيه إصدار جديد: $1"
@@ -400,6 +400,9 @@
   },
   "jobClipping": {
     "message": "بيقص"
+  },
+  "subsNotBurned": {
+    "message": "الترجمة ماتطبعتش على الفيديو (ملفها جنبه)"
   },
   "clipBadge": {
     "message": "مقطع $1"

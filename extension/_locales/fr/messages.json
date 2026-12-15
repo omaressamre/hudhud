@@ -356,6 +356,9 @@
   "jobClipping": {
     "message": "Découpage"
   },
+  "subsNotBurned": {
+    "message": "Sous-titres non incrustés (le fichier est à côté)"
+  },
   "clipBadge": {
     "message": "Extrait $1"
   },

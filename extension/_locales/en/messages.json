@@ -401,6 +401,9 @@
   "jobClipping": {
     "message": "Cutting"
   },
+  "subsNotBurned": {
+    "message": "Subtitles weren't burned in (the file is next to it)"
+  },
   "clipBadge": {
     "message": "Clip $1"
   },

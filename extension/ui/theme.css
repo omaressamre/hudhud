@@ -20,9 +20,9 @@
   --hh-control-off: #DCD2C6;
   --hh-progress-danger-track: #F8D5CC;
   --hh-text-primary: #2D1E3E;
-  --hh-text-secondary: #7D6E86;
-  --hh-text-success: #2F8F73;
-  --hh-text-danger: #C8442B;
+  --hh-text-secondary: #6E6077; /* 4.5:1 on the light surfaces */
+  --hh-text-success: #24785F;
+  --hh-text-danger: #B23A22;
   --hh-text-on-accent: #FFFFFF;
   --hh-accent-primary: #EE6A4D;   /* fills, icons, bars: not for text or text on it (3:1) */
   --hh-accent-strong: #B8452C;    /* buttons with white text (5.3:1) */

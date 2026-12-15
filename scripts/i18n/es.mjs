@@ -121,6 +121,7 @@ export default {
   someFailed: "$1 no pudieron empezar",
   downloadClip: "Descargar fragmento",
   jobClipping: "Recortando",
+  subsNotBurned: "Subtítulos no incrustados (el archivo está al lado)",
   clipBadge: "Fragmento $1",
   optClipFast: "Recorte rápido de fragmentos",
   optClipFastDesc: "Sin recodificar, pero el fragmento puede empezar unos segundos antes",

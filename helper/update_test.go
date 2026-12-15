@@ -169,13 +169,29 @@ func TestSelfUpdateIncompletePackage(t *testing.T) {
 }
 
 func TestSelfUpdateLegacyAssetName(t *testing.T) {
+	// the old package name carries no version: never installed from a signed release
 	setupInstall(t)
 	serveReleaseAs(t, legacyAssetName(), makeZip(t, map[string]string{helperEntry(): "new-helper", "extension/manifest.json": `{"version":"9.9.9"}`}), false)
-	if _, err := selfUpdate(false); err != nil {
-		t.Fatal(err)
+	if _, err := selfUpdate(false); err == nil {
+		t.Fatal("installed a package without its version in the name")
 	}
-	if managedExtensionVersion() != "9.9.9" {
-		t.Fatal("not updated from a legacy-named package")
+	if managedExtensionVersion() != "0.8.1" {
+		t.Fatal("install changed")
+	}
+}
+
+// An old signed package (its checksums and signature) under a newer tag is refused.
+func TestSelfUpdateReplayOldPackage(t *testing.T) {
+	setupInstall(t)
+	old := makeZip(t, map[string]string{helperEntry(): "OLD", "extension/manifest.json": `{"version":"0.12.0"}`})
+	// signed sums list hudhud-v0.12.0-<os>.zip; the release says v99.0.0
+	serveReleaseOpts(t, "hudhud-v0.12.0-"+osLabel()+".zip", old, false, "v99.0.0", "good")
+	if _, err := selfUpdate(false); err == nil {
+		t.Fatal("an old signed package was installed as 99.0.0")
+	}
+	b, _ := os.ReadFile(exePath())
+	if string(b) != "old-helper" {
+		t.Fatal("helper replaced")
 	}
 }
 

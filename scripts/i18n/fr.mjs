@@ -121,6 +121,7 @@ export default {
   someFailed: "$1 n’ont pas pu démarrer",
   downloadClip: "Télécharger l’extrait",
   jobClipping: "Découpage",
+  subsNotBurned: "Sous-titres non incrustés (le fichier est à côté)",
   clipBadge: "Extrait $1",
   optClipFast: "Découpe rapide des extraits",
   optClipFastDesc: "Sans réencodage, mais l’extrait peut commencer quelques secondes plus tôt",

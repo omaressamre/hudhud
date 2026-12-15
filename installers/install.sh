@@ -59,6 +59,28 @@ url() { # بيحوّل اللينك لسيرفر الاختبار لو HUDHUD_MI
   if [ -n "$MIRROR" ]; then echo "$MIRROR/${1#https://}"; else echo "$1"; fi
 }
 
+# ───────── checksums ─────────
+# check_sum FILE SUMS_URL NAME LABEL [strict]: the file must match its line in the published checksums.
+# A mismatch always stops. A checksum list that can't be fetched is a warning; with strict, a list that
+# doesn't name the file stops too.
+check_sum() {
+  local file="$1" sums="$CACHE/check.sums" name="$3" label="$4" strict="${5:-}" want have
+  rm -f "$sums"
+  if ! fetch "$2" "$sums" "$label checksum" soft; then
+    warn "couldn't get the $label checksum; continuing without it"; return 0
+  fi
+  if [ -n "$name" ]; then want="$(awk -v f="$name" '$2 == f || $2 == "*" f {print tolower($1)}' "$sums" | head -1)"
+  else want="$(grep -oE '[0-9a-fA-F]{64}' "$sums" | head -1 | tr 'A-F' 'a-f')"; fi
+  rm -f "$sums"
+  if [ -z "$want" ]; then
+    [ -n "$strict" ] && { rm -f "$file"; die "$label isn't in its published checksums. Run the installer again."; }
+    warn "no published checksum for $label; continuing without it"; return 0
+  fi
+  have="$( (sha256sum "$file" 2>/dev/null || shasum -a 256 "$file") | awk '{print $1}')"
+  if [ "$want" != "$have" ]; then rm -f "$file"; die "$label download is damaged (checksum). Run the installer again."; fi
+  info "$label checksum ok"
+}
+
 # ───────── تحميل بيكمّل من مكان ما وقف ─────────
 fetch() { # fetch URL OUTPUT LABEL [soft]   (soft: يرجع 1 بدل ما يوقف التسطيب)
   local u; u="$(url "$1")"
@@ -146,12 +168,7 @@ else
   rm -f "$YT"
   fetch "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YT_FILE" "$YT" "yt-dlp"
   # yt-dlp publishes the checksum of every file: a download that doesn't match is thrown away
-  if fetch "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS" "$CACHE/yt-dlp.sums" "yt-dlp checksums" soft; then
-    want="$(awk -v f="$YT_FILE" '$2 == f {print $1}' "$CACHE/yt-dlp.sums")"
-    have="$( (sha256sum "$YT" 2>/dev/null || shasum -a 256 "$YT") | awk '{print $1}')"
-    if [ -n "$want" ] && [ "$want" != "$have" ]; then rm -f "$YT" "$CACHE/yt-dlp.sums"; die "yt-dlp download is damaged (checksum). Run the installer again."; fi
-    rm -f "$CACHE/yt-dlp.sums"
-  fi
+  check_sum "$YT" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS" "$YT_FILE" yt-dlp strict
   chmod +x "$YT"; unquarantine "$YT"
 fi
 works "$YT" --version || die "yt-dlp does not run"
@@ -165,7 +182,10 @@ else
   if [ "$OSN" = linux ]; then
     command -v xz >/dev/null 2>&1 || die "xz is required to unpack ffmpeg (Debian/Ubuntu: sudo apt install xz-utils)"
     ARC="$CACHE/$FF_FILE"
-    [ -f "$ARC" ] || fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/$FF_FILE" "$ARC" "ffmpeg"
+    if [ ! -f "$ARC" ]; then
+      fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/$FF_FILE" "$ARC" "ffmpeg"
+      check_sum "$ARC" "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256" "$FF_FILE" ffmpeg
+    fi
     rm -rf "$CACHE/ff"; mkdir -p "$CACHE/ff"
     info "unpacking..."
     if ! tar -xJf "$ARC" -C "$CACHE/ff"; then rm -f "$ARC"; die "the ffmpeg archive was broken; run install.sh again"; fi
@@ -196,7 +216,10 @@ if works "$DENO" --version; then
   info "already installed"
 else
   ZIP="$CACHE/deno.zip"
-  [ -f "$ZIP" ] || fetch "https://github.com/denoland/deno/releases/latest/download/$DENO_FILE" "$ZIP" "Deno"
+  if [ ! -f "$ZIP" ]; then
+    fetch "https://github.com/denoland/deno/releases/latest/download/$DENO_FILE" "$ZIP" "Deno"
+    check_sum "$ZIP" "https://github.com/denoland/deno/releases/latest/download/$DENO_FILE.sha256sum" "" Deno
+  fi
   rm -rf "$CACHE/deno"
   extract_zip "$ZIP" "$CACHE/deno"
   install_bin "$CACHE/deno" deno || { rm -f "$ZIP"; die "deno not found inside the archive; run install.sh again"; }

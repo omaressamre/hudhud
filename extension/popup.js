@@ -392,7 +392,7 @@ async function loadTrim() {
 async function openTrim(it) {
   const r = await pageVideo({ op: 'get' });
   const same = samePageVideo(it, r);
-  if (same) armRestore();
+  armRestore(); // always: the page's video may only show up (or become this one) later
   if (!clips.has(it.id)) {
     const D = r10(it.duration);
     const start = Math.max(0, Math.min(same ? Math.floor(r.t * 10) / 10 : 0, D - 30));
@@ -443,8 +443,12 @@ function trimPanel(it, fullBytes) {
   function set(key, v) {
     v = r10(v);
     if (!Number.isFinite(v)) return update();
-    if (key === 'start') c.start = Math.max(0, Math.min(v, r10(c.end - 1)));
-    else c.end = Math.min(D, Math.max(v, r10(c.start + 1)));
+    if (key === 'start') {
+      // a start typed past the end moves the end along (keeping the clip's length), rather than refusing it
+      const len = c.end - c.start;
+      c.start = Math.max(0, Math.min(v, r10(D - 1)));
+      if (c.end <= c.start) c.end = Math.min(D, r10(c.start + Math.max(1, len)));
+    } else c.end = Math.min(D, Math.max(v, r10(c.start + 1)));
     update();
   }
 
@@ -509,6 +513,7 @@ function trimPanel(it, fullBytes) {
   };
   const at = (e) => { const r = strip.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * D; };
   strip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return; // a right or middle click doesn't move the handles
     const x = at(e);
     dragging = e.target === hs ? 'start' : e.target === he ? 'end' : Math.abs(x - c.start) <= Math.abs(x - c.end) ? 'start' : 'end';
     trimDragging = true;
@@ -574,9 +579,12 @@ function renderPage() {
   const note = el('div', { class: 'note' + (it.probeError ? ' err' : ''), text: it.probeError ? `${t('errQualities')}: ${it.probeError}` : it.live ? t('liveNote') : '' });
   const trim = !!clipOf(it) && canClip(it);
   const dlBtn = el('button', { class: 'btn btn-primary grow big', disabled: !hasNative() || waiting }, [iconEl('download'), trim ? t('downloadClip') : t('download')]);
-  dlBtn.addEventListener('click', async () => {
+  // resolves true when the download really started (Download all counts on it)
+  const startPage = async () => {
+    if (dlBtn.disabled) return null; // no helper, or already starting: not counted either way
     dlBtn.disabled = true;
     const v = picked.get(it.id);
+    let ok = false;
     try {
       await send({
         type: 'downloadPage', tabId, url: it.url,
@@ -588,11 +596,14 @@ function renderPage() {
         ...(it.subs?.length && v.startsWith('v') && !trim ? { subLang: subChoice(it).lang, subMode: subChoice(it).mode } : {}),
         ...(trim ? { clip: { ...clipOf(it) } } : {}),
       });
+      ok = true;
       flash(t('started'));
       loadJobs();
     } catch (e) { note.className = 'note err'; note.textContent = e.message; }
     setTimeout(() => { dlBtn.disabled = false; }, 1200);
-  });
+    return ok;
+  };
+  dlBtn.addEventListener('click', () => { startPage(); });
   // one click: the same download as MP3 (the quality menu keeps M4A and the rest)
   const mp3 = it.hasAudio !== false && !it.live ? el('button', { class: 'qsel mp3', title: t('audioMp3'), disabled: !hasNative(), onclick: () => { const prev = picked.get(it.id); picked.set(it.id, 'mp3'); dlBtn.click(); picked.set(it.id, prev); } }, [iconEl('music'), 'MP3']) : null;
   const cover = el('div', { class: 'cover' + (it.short ? ' short' : '') }, [
@@ -601,8 +612,8 @@ function renderPage() {
   ]);
   cardActs.set('page', {
     item: it, link: it.url,
-    download: () => dlBtn.click(),
-    audio: hasNative() && it.hasAudio !== false && !it.live ? (fmt) => { const prev = picked.get(it.id); picked.set(it.id, fmt); dlBtn.click(); picked.set(it.id, prev); } : null,
+    download: () => startPage(),
+    audio: hasNative() && it.hasAudio !== false && !it.live ? (fmt) => { const prev = picked.get(it.id); picked.set(it.id, fmt); const r = startPage(); picked.set(it.id, prev); return r; } : null,
     rename: () => { openOpts.add(it.id); keys.page = ''; renderPage(); setTimeout(() => $('#pageCard input.name')?.focus(), 0); },
   });
   const scissors = canClip(it) ? el('button', { class: 'icon-btn' + (trim ? ' on' : ''), title: t('trimClip'), 'aria-label': t('trimClip'), 'aria-pressed': String(trim), html: icon('scissors'), onclick: () => (trim ? closeTrim(it) : openTrim(it)) }) : null;
@@ -703,7 +714,10 @@ async function downloadAll(fmt = '', withPage = true) {
   const { vids, page, count } = allTargets(withPage);
   if (count > 8 && !confirm(t('confirmAll', fmtNum(count)))) return; // a page full of videos: ask once
   let n = 0, failed = 0;
-  if (page && (fmt ? page.audio : page.download)) { fmt ? page.audio(fmt) : page.download(); n++; }
+  if (page && (fmt ? page.audio : page.download)) {
+    const ok = await (fmt ? page.audio(fmt) : page.download());
+    if (ok === true) n++; else if (ok === false) failed++;
+  }
   for (const g of vids) {
     const it = g.members?.[0] || g;
     if (fmt && !(hasNative() && g.engines.includes('native') && g.hasAudio !== false)) continue;
@@ -805,7 +819,15 @@ function itemCard(it) {
     audio: canAudio ? (fmt) => { forceFmt = fmt; dl.click(); forceFmt = ''; } : null,
     rename: () => { card.classList.add('open'); openOpts.add(it.id); name.focus(); name.select(); },
   });
-  const info = el('div', { class: 'info', title: it.url, onclick: () => { card.classList.toggle('open'); card.classList.contains('open') ? openOpts.add(it.id) : openOpts.delete(it.id); } }, [
+  const toggleOpts = () => {
+    card.classList.toggle('open');
+    const open = card.classList.contains('open');
+    open ? openOpts.add(it.id) : openOpts.delete(it.id);
+    info.setAttribute('aria-expanded', String(open));
+  };
+  // a button for the keyboard too: Enter or Space opens the card's options
+  const info = el('div', { class: 'info', title: it.url, role: 'button', tabindex: '0', 'aria-expanded': String(openOpts.has(it.id)), onclick: toggleOpts,
+    onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); toggleOpts(); } } }, [
     el('div', { class: 'title', text: title }),
     el('div', { class: 'meta' }, itemMeta(merged ? it.members[0] : it)),
   ]);
@@ -878,7 +900,7 @@ function videoMenu(a) {
 }
 function generalMenu() {
   const all = allTargets();
-  const done = jobs.filter((j) => j.state === 'complete'), failed = jobs.filter(isFailed), ended = jobs.filter((j) => j.state !== 'in_progress');
+  const done = jobs.filter((j) => j.state === 'complete'), failed = jobs.filter(isFailed), ended = jobs.filter((j) => j.state !== 'in_progress' && j.state !== 'paused'); // a paused one keeps its half-file
   return [
     all.count > 1 ? mi('download', t('downloadAllN', fmtNum(all.count)), () => downloadAll('')) : null,
     all.count > 1 && all.audio ? mi('music', t('downloadAllMp3'), () => downloadAll('mp3')) : null,
@@ -1000,7 +1022,7 @@ async function jobView(j) {
   let status = '', detail = '', track = '', cls = '', pctText = '', bPaused = false;
   if (j.state === 'complete') {
     status = t('jobDone'); track = 'done'; cls = 'ok';
-    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? tn('filesN', j.files) : '', j.noAudio ? t('noAudio') : '', j.note].filter(Boolean).join(' · ');
+    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? tn('filesN', j.files) : '', j.noAudio ? t('noAudio') : '', j.warning === 'subsNotBurned' ? t('subsNotBurned') : '', j.note].filter(Boolean).join(' · ');
   } else if (j.state === 'interrupted') {
     status = j.error === 'CANCELED' ? t('jobCanceled') : t('jobStopped'); track = 'error'; cls = 'err';
     detail = j.error === 'CANCELED' ? '' : jobError(j);
@@ -1080,7 +1102,18 @@ async function renderJobs() {
   const run = ++renderJobs.run; // a slower earlier run must not paint over a newer one
   const nodes = await Promise.all(list.map(jobView));
   if (run !== renderJobs.run || dragging) return;
-  $('#jobs').replaceChildren(...nodes);
+  // the list is redrawn every second: whatever had the keyboard focus gets it back in the new row
+  const box = $('#jobs');
+  const had = box.contains(document.activeElement) ? document.activeElement : null;
+  const row = had?.closest('.job')?.dataset.id;
+  const which = had && row ? [...had.closest('.job').querySelectorAll('button, input')].indexOf(had) : -1;
+  const cls = had?.className || '';
+  box.replaceChildren(...nodes);
+  if (row) {
+    const now = box.querySelector(`.job[data-id="${CSS.escape(row)}"]`);
+    const ctl = now && ([...now.querySelectorAll('button, input')].find((b) => b.className === cls) || now.querySelectorAll('button, input')[which]);
+    (ctl || now?.querySelector('button, input'))?.focus({ preventScroll: true });
+  }
 }
 renderJobs.run = 0;
 

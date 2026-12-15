@@ -15,6 +15,7 @@ permissions:
 jobs:
   attach:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' # it signs with the release key: only the main branch's copy of this file
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -34,7 +35,9 @@ jobs:
           if [ "$rc" = 3 ]; then echo "::error::Mozilla hasn't approved $TAG yet. Try again later."; exit 1; fi
           [ "$rc" = 0 ]
           node scripts/firefox-updates.mjs "$TAG" > dist/updates.json
-          gh release download "$TAG" --pattern SHA256SUMS.txt -D dist
+          gh release download "$TAG" --pattern SHA256SUMS.txt --pattern SHA256SUMS.txt.sig -D dist
+          # re-sign only checksums the release key already signed: a changed file on the release is never blessed
+          node scripts/sign-sums.mjs --verify dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig
           ( cd dist && grep -v -- '-firefox.xpi' SHA256SUMS.txt > s.txt; sha256sum "hudhud-$TAG-firefox.xpi" >> s.txt; mv s.txt SHA256SUMS.txt )
           # the checksums changed: sign them again (helpers refuse checksums without a matching signature)
           node scripts/sign-sums.mjs dist/SHA256SUMS.txt > dist/SHA256SUMS.txt.sig

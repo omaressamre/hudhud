@@ -157,10 +157,37 @@ function Expand-Files([string]$Zip, [string[]]$Names) {
     }
 }
 
-function Install-FromZip([string]$Label, [string]$Url, [string]$ZipName, [string[]]$Names) {
+# The file must match its line in the published checksums. A mismatch always stops; a list that can't be
+# fetched is a note; with -Strict, a list that doesn't name the file stops too. $Name '' = a one-file list.
+function Test-Sum([string]$File, [string]$SumsUrl, [string]$Name, [string]$Label, [switch]$Strict) {
+    $sums = Join-Path $Cache 'check.sums'
+    Remove-Item $sums -Force -ErrorAction SilentlyContinue
+    try { Get-File $SumsUrl $sums "$Label checksum" } catch { Info "could not get $Label's checksum (continuing)"; return }
+    $text = Get-Content $sums
+    Remove-Item $sums -Force -ErrorAction SilentlyContinue
+    if ($Name) {
+        $want = $text | Where-Object { ($_ -split '\s+')[1] -in @($Name, "*$Name") } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1
+    } else {
+        $want = ([regex]::Match(($text -join ' '), '[0-9a-fA-F]{64}')).Value
+    }
+    if (-not $want) {
+        if ($Strict) { Remove-Item $File -Force -ErrorAction SilentlyContinue; throw "$Label isn't in its published checksums. Run install.bat again." }
+        Info "no published checksum for $Label (continuing)"; return
+    }
+    if ($want.ToUpper() -ne (Get-FileHash $File -Algorithm SHA256).Hash.ToUpper()) {
+        Remove-Item $File -Force -ErrorAction SilentlyContinue
+        throw "$Label download is damaged (checksum). Run install.bat again."
+    }
+    Info "$Label checksum ok"
+}
+
+function Install-FromZip([string]$Label, [string]$Url, [string]$ZipName, [string[]]$Names, [string]$SumsUrl = '', [string]$SumName = '') {
     $zip = Join-Path $Cache $ZipName
     for ($try = 1; $try -le 2; $try++) {
-        if (-not (Test-Path $zip)) { Get-File $Url $zip $Label }
+        if (-not (Test-Path $zip)) {
+            Get-File $Url $zip $Label
+            if ($SumsUrl) { Test-Sum $zip $SumsUrl $SumName $Label }
+        }
         try {
             Expand-Files $zip $Names
             Remove-Item $zip -Force -ErrorAction SilentlyContinue
@@ -223,14 +250,7 @@ try {
         Remove-Item $yt -Force -ErrorAction SilentlyContinue
         Get-File $YtUrl $yt 'yt-dlp'
         # yt-dlp publishes the checksum of every file: a download that doesn't match is thrown away
-        $sums = Join-Path $Cache 'yt-dlp.sums'
-        try {
-            Get-File 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS' $sums 'yt-dlp checksums'
-            $want = (Get-Content $sums | Where-Object { $_ -match '\s+yt-dlp\.exe$' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
-            $have = (Get-FileHash $yt -Algorithm SHA256).Hash
-            Remove-Item $sums -Force -ErrorAction SilentlyContinue
-            if ($want -and $want.ToUpper() -ne $have.ToUpper()) { Remove-Item $yt -Force; throw 'yt-dlp download is damaged (checksum). Run install.bat again.' }
-        } catch { if ("$_" -match 'checksum') { throw } else { Info 'could not check yt-dlp''s checksum (continuing)' } }
+        Test-Sum $yt 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS' 'yt-dlp.exe' 'yt-dlp' -Strict
         Unblock-File $yt -ErrorAction SilentlyContinue
     }
     if (-not (Test-Exe $yt '--version')) { throw 'yt-dlp.exe does not run (antivirus?)' }
@@ -241,7 +261,7 @@ try {
     if (Test-Exe $ff '-version') {
         Info 'already installed'
     } else {
-        Install-FromZip 'ffmpeg' $FfUrl 'ffmpeg.zip' @('ffmpeg.exe', 'ffprobe.exe')
+        Install-FromZip 'ffmpeg' $FfUrl 'ffmpeg.zip' @('ffmpeg.exe', 'ffprobe.exe') 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256' 'ffmpeg-master-latest-win64-gpl.zip'
     }
     if (-not (Test-Exe $ff '-version')) { throw 'ffmpeg.exe does not run (antivirus?)' }
     Ok 'ffmpeg ready'
@@ -251,7 +271,7 @@ try {
     if (Test-Exe $deno '--version') {
         Info 'already installed'
     } else {
-        Install-FromZip 'Deno' $DenoUrl 'deno.zip' @('deno.exe')
+        Install-FromZip 'Deno' $DenoUrl 'deno.zip' @('deno.exe') "$DenoUrl.sha256sum" ''
     }
     if (-not (Test-Exe $deno '--version')) { throw 'deno.exe does not run (antivirus?)' }
     $ErrorActionPreference = 'Continue'

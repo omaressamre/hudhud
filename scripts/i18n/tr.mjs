@@ -122,6 +122,7 @@ export default {
   someFailed: "$1 başlatılamadı",
   downloadClip: "Klibi indir",
   jobClipping: "Kesiliyor",
+  subsNotBurned: "Altyazı videoya yakılamadı (dosyası yanında)",
   clipBadge: "Klip $1",
   optClipFast: "Hızlı klip kesme",
   optClipFastDesc: "Yeniden kodlama yok, ama klip seçtiğin andan birkaç saniye önce başlayabilir",
