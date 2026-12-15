@@ -290,9 +290,6 @@
   "trimPlayEnd": {
     "message": "O fim"
   },
-  "trimNoPreview": {
-    "message": "A prévia não está disponível neste site"
-  },
   "trimSummary": {
     "message": "Trecho $1"
   },
@@ -301,6 +298,21 @@
   },
   "trimMore": {
     "message": "Um segundo depois"
+  },
+  "errHelperOld": {
+    "message": "Seu assistente é antigo demais para recortar. Atualize-o primeiro (Configurações → Assistente) e tente de novo"
+  },
+  "trimReload": {
+    "message": "Recarregue a página uma vez para ver a prévia"
+  },
+  "trimOtherVideo": {
+    "message": "O vídeo da página não é este (um anúncio?), então não há prévia agora"
+  },
+  "trimBlocked": {
+    "message": "O navegador bloqueou a reprodução: clique uma vez no vídeo da página e tente de novo"
+  },
+  "trimNoVideo": {
+    "message": "Não há vídeo nesta página para a prévia"
   },
   "downloadClip": {
     "message": "Baixar trecho"

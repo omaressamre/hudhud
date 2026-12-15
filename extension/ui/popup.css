@@ -225,7 +225,8 @@ select.qsel { appearance: auto; color: var(--hh-text-primary); font-family: inhe
 .trimp .th > span { display: inline-flex; align-items: center; gap: 6px; }
 .trimp .th svg { width: 16px; height: 16px; color: var(--hh-accent-primary); }
 .trimp .strip { position: relative; height: 52px; border-radius: 8px; overflow: hidden; display: flex; background: linear-gradient(90deg, #3B2A4F, #A2604F, #F5A25D, #7E5266); touch-action: none; cursor: pointer; user-select: none; }
-.trimp .tile { flex: 1; height: 100%; background-repeat: no-repeat; }
+.trimp .tile { position: relative; flex: 1; height: 100%; overflow: hidden; }
+.trimp .tile i { position: absolute; top: 0; left: 50%; height: 52px; background-repeat: no-repeat; }
 .trimp .dim { position: absolute; top: 0; bottom: 0; background: rgba(255, 255, 255, .72); }
 .trimp .dim.l { left: 0; }
 .trimp .dim.r { right: 0; }

@@ -308,9 +308,6 @@
   "trimPlayEnd": {
     "message": "Its end"
   },
-  "trimNoPreview": {
-    "message": "Preview isn’t available on this site"
-  },
   "trimSummary": {
     "message": "Clip $1"
   },
@@ -319,6 +316,21 @@
   },
   "trimMore": {
     "message": "One second later"
+  },
+  "errHelperOld": {
+    "message": "Your helper is too old to cut clips. Update it first (Settings → Helper) and try again"
+  },
+  "trimReload": {
+    "message": "Reload the page once to get the preview"
+  },
+  "trimOtherVideo": {
+    "message": "The video playing on the page isn’t this one (an ad?), so there’s no preview right now"
+  },
+  "trimBlocked": {
+    "message": "The browser blocked playback: click the video on the page once, then try again"
+  },
+  "trimNoVideo": {
+    "message": "There’s no video on this page to preview on"
   },
   "downloadClip": {
     "message": "Download clip"

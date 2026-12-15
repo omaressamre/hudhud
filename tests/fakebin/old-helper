@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+# Stands in for an older helper: runs the real one but hides "features" from its replies.
+import os, sys, json, struct, subprocess, threading
+real = os.environ.get('HH_REAL_HELPER', '/tmp/hhhost/hudhud-helper')
+p = subprocess.Popen([real] + sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+def up():
+    while True:
+        b = os.read(0, 65536)
+        if not b: break
+        p.stdin.write(b); p.stdin.flush()
+    p.stdin.close()
+threading.Thread(target=up, daemon=True).start()
+out = sys.stdout.buffer
+while True:
+    h = p.stdout.read(4)
+    if len(h) < 4: break
+    m = json.loads(p.stdout.read(struct.unpack('<I', h)[0]))
+    for k in ('features',):
+        m.pop(k, None)
+        if isinstance(m.get('data'), dict): m['data'].pop(k, None)
+        if isinstance(m.get('result'), dict): m['result'].pop(k, None)
+    b = json.dumps(m).encode(); out.write(struct.pack('<I', len(b)) + b); out.flush()

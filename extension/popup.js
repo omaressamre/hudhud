@@ -314,65 +314,94 @@ function subsButton(it) {
 
 // ───────── clip: download only a part of the video ─────────
 const trimOpen = new Set();
-const clips = new Map(); // page item id → { start, end } in whole seconds
+const clips = new Map(); // page item id → { start, end } in seconds (0.1 s steps)
+const restoreAt = new Map(); // page item id → where the page's video was when the panel opened
+let trimDragging = false;
+const r10 = (x) => Math.round(x * 10) / 10;
 const clk = (s) => (s >= 0.5 ? fmtDur(s) : '0:00');
+/** m:ss, with tenths when there are any (1:05.5) */
+const clkT = (s) => { s = r10(Math.max(0, s)); const w = Math.floor(s), d = Math.round((s - w) * 10); return clk(w) + (d ? '.' + d : ''); };
+/** "1:05", "1:05.5", "65", "١:٠٥" → seconds; NaN when it isn't a time */
 const parseClock = (v) => {
-  const p = String(v).trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).split(/[:.]/).map(Number);
-  return p.length && p.length <= 3 && p.every((x) => Number.isFinite(x) && x >= 0) ? p.reduce((a, x) => a * 60 + x, 0) : NaN;
+  const txt = String(v).trim().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٫,]/g, '.');
+  if (!txt) return NaN;
+  const p = txt.split(':');
+  if (p.length > 3 || !p.every((x, i) => (i === p.length - 1 ? /^\d+(\.\d+)?$/ : /^\d+$/).test(x))) return NaN;
+  return p.map(Number).reduce((acc, x) => acc * 60 + x, 0);
 };
-/** the page's own video (top frame); null when the page has none we can reach */
+/** the page's own video (top frame); null when the page has no Hudhud script yet (opened before install/update) */
 const pageVideo = (m) => chrome.tabs.sendMessage(tabId, { type: 'video', ...m }, { frameId: 0 }).catch(() => null);
 const clipOf = (it) => (trimOpen.has(it.id) ? clips.get(it.id) : null);
-const canClip = (it) => hasNative() && it.probed && !it.live && !it.isPlaylist && it.duration > 2 && !playlistChecked.get(it.id);
-// the page's video is this one (same length), so it can be the preview
-const samePageVideo = (it, r) => r?.ok && Math.abs((r.d || 0) - it.duration) < 3;
+const canClip = (it) => hasNative() && (state?.helperFeatures || []).includes('clip') && it.probed && !it.live && !it.isPlaylist && it.duration > 2 && !playlistChecked.get(it.id);
+// the page's video is this one: same YouTube id when there is one, and the same length
+const samePageVideo = (it, r) => {
+  if (!r?.ok || Math.abs((r.d || 0) - it.duration) > 1.5) return false;
+  const want = ytId(it.url), have = ytId(r.href);
+  return !want || want === have;
+};
+const ytId = (u) => { try { const x = new URL(u); return x.searchParams.get('v') || (/^\/shorts\/([\w-]+)/.exec(x.pathname) || [])[1] || ''; } catch { return ''; } };
 
 async function openTrim(it) {
+  const r = await pageVideo({ op: 'get' });
+  const same = samePageVideo(it, r);
+  if (same) restoreAt.set(it.id, { t: r.t, paused: r.paused });
   if (!clips.has(it.id)) {
-    const r = await pageVideo({ op: 'get' });
-    const now = samePageVideo(it, r) ? Math.floor(r.t) : 0;
-    const start = Math.max(0, Math.min(now, Math.floor(it.duration) - 30));
-    clips.set(it.id, { start, end: Math.min(Math.floor(it.duration), start + 30) });
+    const D = r10(it.duration);
+    const start = Math.max(0, Math.min(same ? Math.floor(r.t * 10) / 10 : 0, D - 30));
+    clips.set(it.id, { start, end: Math.min(D, start + 30) });
   }
   trimOpen.add(it.id);
   keys.page = ''; renderPage();
 }
+function closeTrim(it) {
+  trimOpen.delete(it.id);
+  const back = restoreAt.get(it.id);
+  restoreAt.delete(it.id);
+  // the page's video goes back to where the person left it
+  if (back) pageVideo({ op: 'seek', t: back.t, pause: back.paused, play: !back.paused });
+  keys.page = ''; renderPage();
+}
 
 function trimPanel(it, fullBytes) {
-  const D = Math.floor(it.duration), c = clips.get(it.id);
+  const D = r10(it.duration), c = clips.get(it.id);
   const pc = (x) => (x / D) * 100 + '%';
   const strip = el('div', { class: 'strip', dir: 'ltr' });
   const fs = it.filmstrip;
-  if (fs?.tiles?.length && fs.cols > 0 && fs.rows > 0) {
+  if (fs?.tiles?.length && fs.cols > 0 && fs.w > 0 && fs.h > 0) {
+    // each tile shows one frame at its own shape (cropped at the sides), never stretched
+    const H = 52, W = Math.round((H * fs.w) / fs.h);
     for (const tl of fs.tiles) {
       if (!/^https:\/\/[^"'()\s\\]+$/.test(tl.url)) continue;
-      const bx = fs.cols > 1 ? (tl.x / (fs.cols - 1)) * 100 : 0, by = fs.rows > 1 ? (tl.y / (fs.rows - 1)) * 100 : 0;
-      strip.append(el('i', { class: 'tile', style: `background-image:url("${tl.url}");background-size:${fs.cols * 100}% ${fs.rows * 100}%;background-position:${bx}% ${by}%` }));
+      const rows = tl.rows || fs.rows;
+      strip.append(el('span', { class: 'tile' }, [el('i', { style: `width:${W}px;margin-left:${-W / 2}px;background-image:url("${tl.url}");background-size:${fs.cols * W}px ${rows * H}px;background-position:${-tl.x * W}px ${-tl.y * H}px` })]));
     }
   }
   const dimL = el('i', { class: 'dim l' }), dimR = el('i', { class: 'dim r' }), sel = el('i', { class: 'sel' });
-  const handle = (key, label) => el('b', { class: 'h', role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': String(D),
-    onkeydown: (e) => { const d = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); set(key, c[key] + d * (e.shiftKey ? 10 : 1)); } } });
+  const handle = (key, label) => el('b', { class: 'h', role: 'slider', tabindex: '0', 'aria-label': label,
+    onkeydown: (e) => {
+      const to = { ArrowLeft: c[key] - 1, ArrowDown: c[key] - 1, ArrowRight: c[key] + 1, ArrowUp: c[key] + 1, PageDown: c[key] - 10, PageUp: c[key] + 10, Home: 0, End: D }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      set(key, e.shiftKey && e.key.startsWith('Arrow') ? c[key] + (to - c[key]) * 10 : to);
+    } });
   const hs = handle('start', t('trimStart')), he = handle('end', t('trimEnd'));
   const head = el('i', { class: 'head', hidden: true });
   strip.append(dimL, dimR, sel, hs, he, head);
   const nowTick = el('span', { class: 'now' });
   const ticks = el('div', { class: 'ticks' }, [el('span', { text: '0:00' }), nowTick, el('span', { text: clk(D) })]);
 
-  let preview = null; // true once the page's video answered as this one
-  let seekAt = 0;
-  const seek = (x) => { if (preview && Date.now() - seekAt > 120) { seekAt = Date.now(); pageVideo({ op: 'seek', t: x, pause: true }); } };
-  function set(key, v, { noSeek = false } = {}) {
-    v = Math.round(v);
+  // what the preview can do: 'ok' · 'reload' (no Hudhud script in the page yet) · 'none' (no video in the page) · 'other' (another video is playing, an ad…) · 'blocked'
+  let pv = null;
+  function set(key, v) {
+    v = r10(v);
     if (!Number.isFinite(v)) return update();
-    if (key === 'start') c.start = Math.max(0, Math.min(v, c.end - 1));
-    else c.end = Math.min(D, Math.max(v, c.start + 1));
+    if (key === 'start') c.start = Math.max(0, Math.min(v, r10(c.end - 1)));
+    else c.end = Math.min(D, Math.max(v, r10(c.start + 1)));
     update();
-    if (!noSeek) seek(c[key]);
   }
 
   const field = (key, label) => {
-    const inp = el('input', { class: 'tval', dir: 'ltr', inputmode: 'numeric', 'aria-label': label });
+    const inp = el('input', { class: 'tval', dir: 'ltr', inputmode: 'decimal', 'aria-label': label });
     inp.addEventListener('change', () => set(key, parseClock(inp.value)));
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
     const step = (d) => el('button', { class: 'step', type: 'button', 'aria-label': d < 0 ? t('trimLess') : t('trimMore'), text: d < 0 ? '−' : '+', onclick: () => set(key, c[key] + d) });
@@ -380,22 +409,20 @@ function trimPanel(it, fullBytes) {
   };
   const fS = field('start', t('trimStart')), fE = field('end', t('trimEnd'));
 
-  const fromPage = async (fn) => {
-    const r = await pageVideo({ op: 'get' });
-    if (samePageVideo(it, r)) { preview = true; fn(Math.floor(r.t)); } else { preview = false; update(); }
-  };
-  const mark = (key, label) => el('button', { class: 'mark', type: 'button', text: label, onclick: () => fromPage((x) => set(key, x, { noSeek: true })) });
+  const look = (r) => { pv = r == null ? 'reload' : !r.ok ? 'none' : samePageVideo(it, r) ? (r.blocked ? 'blocked' : 'ok') : 'other'; return pv === 'ok' || pv === 'blocked'; };
+  const fromPage = async (fn) => { const r = await pageVideo({ op: 'get' }); if (look(r)) fn(r.t); update(); };
+  const mark = (key, label) => el('button', { class: 'mark', type: 'button', text: label, onclick: () => fromPage((x) => set(key, key === 'start' ? Math.floor(x * 10) / 10 : Math.ceil(x * 10) / 10)) });
   const chip = (n, label) => el('button', { class: 'chip', type: 'button', text: label, onclick: () => fromPage((x) => {
-    const s0 = Math.max(0, Math.min(x, D - n));
-    c.start = s0; c.end = Math.min(D, s0 + n); update();
+    const s0 = Math.max(0, Math.min(Math.floor(x * 10) / 10, D - n));
+    c.start = s0; c.end = Math.min(D, r10(s0 + n)); update();
   }) });
-  const play = (from, to) => pageVideo({ op: 'play', from, to }).then((r) => { preview = samePageVideo(it, r); update(); });
-  const pv = el('div', { class: 'prev' }, [
+  const play = async (from, to) => { look(await pageVideo({ op: 'play', from, to })); update(); };
+  const pvRow = el('div', { class: 'prev' }, [
     el('button', { class: 'pbtn main', type: 'button', onclick: () => play(c.start, c.end) }, [iconEl('play'), t('trimPlay')]),
     el('button', { class: 'pbtn', type: 'button', onclick: () => play(c.start, Math.min(c.end, c.start + 2)) }, [t('trimPlayStart')]),
     el('button', { class: 'pbtn', type: 'button', onclick: () => play(Math.max(c.start, c.end - 2), c.end) }, [t('trimPlayEnd')]),
   ]);
-  const nopv = el('div', { class: 'nopv', text: t('trimNoPreview'), hidden: true });
+  const nopv = el('div', { class: 'nopv', role: 'status' });
   const sumL = el('b'), sumR = el('span', { class: 'det' });
 
   function update() {
@@ -403,27 +430,39 @@ function trimPanel(it, fullBytes) {
     dimR.style.left = pc(c.end);
     sel.style.left = pc(c.start); sel.style.width = pc(c.end - c.start);
     hs.style.left = `calc(${pc(c.start)} - 6px)`; he.style.left = `calc(${pc(c.end)} - 6px)`;
-    hs.setAttribute('aria-valuenow', c.start); hs.setAttribute('aria-valuetext', clk(c.start));
-    he.setAttribute('aria-valuenow', c.end); he.setAttribute('aria-valuetext', clk(c.end));
-    if (document.activeElement !== fS.inp) fS.inp.value = clk(c.start);
-    if (document.activeElement !== fE.inp) fE.inp.value = clk(c.end);
+    for (const [h, v, lo, hi] of [[hs, c.start, 0, c.end - 1], [he, c.end, c.start + 1, D]]) {
+      h.setAttribute('aria-valuenow', v); h.setAttribute('aria-valuetext', clkT(v)); h.setAttribute('aria-valuemin', r10(lo)); h.setAttribute('aria-valuemax', r10(hi));
+    }
+    if (document.activeElement !== fS.inp) fS.inp.value = clkT(c.start);
+    if (document.activeElement !== fE.inp) fE.inp.value = clkT(c.end);
     const len = c.end - c.start;
-    sumL.textContent = t('trimSummary', clk(len));
+    sumL.textContent = t('trimSummary', clkT(len));
     sumR.textContent = fullBytes > 0 ? '~' + fmtSize((fullBytes * len) / D) : '';
-    pv.hidden = preview === false; nopv.hidden = preview !== false;
+    pvRow.hidden = pv === 'reload' || pv === 'other' || pv === 'none';
+    const msg = { reload: t('trimReload'), other: t('trimOtherVideo'), none: t('trimNoVideo'), blocked: t('trimBlocked') }[pv] || '';
+    if (nopv.textContent !== msg) nopv.textContent = msg;
+    nopv.hidden = !msg;
   }
 
-  // drag on the strip: the nearer handle follows the pointer, and the page's video shows that moment
-  let dragging = null;
+  // dragging on the strip: the nearer handle follows the pointer, and only then does the page's video
+  // move along to show that moment (put back where it was when the panel closes)
+  let dragging = null, seekAt = 0, seekTimer = 0;
+  const seek = (x, final) => {
+    if (pv !== 'ok' && pv !== 'blocked') return;
+    clearTimeout(seekTimer);
+    const go = () => { seekAt = Date.now(); pageVideo({ op: 'seek', t: x, pause: true }); };
+    if (final || Date.now() - seekAt > 120) go(); else seekTimer = setTimeout(go, 120);
+  };
   const at = (e) => { const r = strip.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * D; };
   strip.addEventListener('pointerdown', (e) => {
     const x = at(e);
     dragging = e.target === hs ? 'start' : e.target === he ? 'end' : Math.abs(x - c.start) <= Math.abs(x - c.end) ? 'start' : 'end';
+    trimDragging = true;
     strip.setPointerCapture(e.pointerId);
-    set(dragging, x);
+    set(dragging, x); seek(c[dragging]);
   });
-  strip.addEventListener('pointermove', (e) => { if (dragging) set(dragging, at(e)); });
-  const stop = () => { dragging = null; };
+  strip.addEventListener('pointermove', (e) => { if (dragging) { set(dragging, at(e)); seek(c[dragging]); } });
+  const stop = () => { if (dragging) seek(c[dragging], true); dragging = null; trimDragging = false; };
   strip.addEventListener('pointerup', stop); strip.addEventListener('pointercancel', stop);
 
   // where the page's video is now
@@ -432,10 +471,9 @@ function trimPanel(it, fullBytes) {
     if (!strip.isConnected) { if (shown) clearInterval(timer); return; } // not on screen yet, or replaced
     shown = true;
     const r = await pageVideo({ op: 'get' });
-    const ok = samePageVideo(it, r);
-    if (preview !== false || ok) preview = ok;
+    const ok = look(r);
     head.hidden = !ok;
-    if (ok) { head.style.left = pc(Math.min(D, r.t)); nowTick.textContent = '▲ ' + clk(r.t) + ' ' + t('trimNow'); } else nowTick.textContent = '';
+    if (ok) { head.style.left = pc(Math.min(D, r.t)); nowTick.textContent = '▲ ' + clkT(r.t) + ' ' + t('trimNow'); } else nowTick.textContent = '';
     update();
   };
   const timer = setInterval(poll, 500);
@@ -443,12 +481,12 @@ function trimPanel(it, fullBytes) {
   update();
 
   return el('div', { class: 'trimp' }, [
-    el('div', { class: 'th' }, [el('span', {}, [iconEl('scissors'), t('trimClip')]), el('button', { class: 'link-btn', type: 'button', text: t('trimWhole'), onclick: () => { trimOpen.delete(it.id); keys.page = ''; renderPage(); } })]),
+    el('div', { class: 'th' }, [el('span', {}, [iconEl('scissors'), t('trimClip')]), el('button', { class: 'link-btn', type: 'button', text: t('trimWhole'), onclick: () => closeTrim(it) })]),
     strip, ticks,
     el('div', { class: 'row2' }, [fS.box, fE.box]),
     el('div', { class: 'row2' }, [mark('start', t('trimMarkStart')), mark('end', t('trimMarkEnd'))]),
     el('div', { class: 'chips' }, [el('span', { text: t('trimFromNow') }), chip(15, t('trimSecs', fmtNum(15))), chip(30, t('trimSecs', fmtNum(30))), chip(60, t('trimMins', fmtNum(1)))]),
-    pv, nopv,
+    pvRow, nopv,
     el('div', { class: 'sum' }, [sumL, sumR]),
   ]);
 }
@@ -457,6 +495,7 @@ const probeStarted = new Map(); // page item id → when the popup first saw it 
 
 // ───────── page card (YouTube & yt-dlp sites) ─────────
 function renderPage() {
+  if (trimDragging) { clearTimeout(renderPage.later); renderPage.later = setTimeout(renderPage, 250); return; }
   const it = state?.items.find((i) => i.kind === 'page');
   const k = it ? JSON.stringify([it.id, it.title, it.thumb, it.duration, it.variants?.length, it.variants?.[0]?.size, it.playlistCount, it.probed, it.probeError, hasNative(), picked.get(it.id), openOpts.has(it.id), playlistChecked.get(it.id), local.dismissedPlaylist?.includes(it.id), it.subs?.length, subPick.get(it.id), local.subMode, trimOpen.has(it?.id), canClip(it), Math.floor((Date.now() - (probeStarted.get(it?.id) || 0)) / 1000) < 13]) : '';
   if (k === keys.page) return;
@@ -511,7 +550,7 @@ function renderPage() {
     audio: hasNative() && it.hasAudio !== false && !it.live ? (fmt) => { const prev = picked.get(it.id); picked.set(it.id, fmt); dlBtn.click(); picked.set(it.id, prev); } : null,
     rename: () => { openOpts.add(it.id); keys.page = ''; renderPage(); setTimeout(() => $('#pageCard input.name')?.focus(), 0); },
   });
-  const scissors = canClip(it) ? el('button', { class: 'icon-btn' + (trim ? ' on' : ''), title: t('trimClip'), 'aria-label': t('trimClip'), 'aria-pressed': String(trim), html: icon('scissors'), onclick: () => { if (trim) { trimOpen.delete(it.id); keys.page = ''; renderPage(); } else openTrim(it); } }) : null;
+  const scissors = canClip(it) ? el('button', { class: 'icon-btn' + (trim ? ' on' : ''), title: t('trimClip'), 'aria-label': t('trimClip'), 'aria-pressed': String(trim), html: icon('scissors'), onclick: () => (trim ? closeTrim(it) : openTrim(it)) }) : null;
   const card = el('div', { class: 'page' + (openOpts.has(it.id) ? ' open' : '') + (trim ? ' trim' : ''), 'data-card': 'page' }, [
     cover,
     el('div', { class: 'title', text: it.title || it.suggestedName || it.url }),
@@ -945,7 +984,7 @@ async function jobView(j) {
   }
   const queuedNow = j.state === 'in_progress' && j.queued && j.engine === 'native';
   return el('div', { class: `job ${cls}${pick ? ' picking' : ''}${pick?.checked ? ' picked' : ''}${queuedNow ? ' waiting' : ''}${j.state === 'paused' ? ' paused' : ''}`, 'data-id': j.jobId, draggable: queuedNow ? 'true' : null, onclick: pick ? (e) => { if (e.target !== pick && !e.target.closest('button')) { pick.click(); e.currentTarget.classList.toggle('picked', pick.checked); } } : null }, [
-    el('div', { class: 'r1' }, [pick, el('div', { class: 'name', text: name, title: j.file || j.path || '' }), j.clip ? el('span', { class: 'clipb', dir: 'auto', text: '✂ ' + t('clipBadge', clk(j.clip.end - j.clip.start)) }) : null, pick ? null : act]),
+    el('div', { class: 'r1' }, [pick, el('div', { class: 'name', text: name, title: j.file || j.path || '' }), j.clip ? el('span', { class: 'clipb', dir: 'auto', text: '✂ ' + t('clipBadge', clkT(j.clip.end - j.clip.start)) }) : null, pick ? null : act]),
     el('div', { class: 'track ' + track }, [el('i', { style: `width:${track === 'queued' ? 0 : pct}%` })]),
     el('div', { class: 'r2' }, [el('span', { class: 'st' }, [status, pctText ? el('span', { class: 'pct', text: pctText }) : null]), el('span', { class: 'det', text: detail, title: detail })]),
   ]);

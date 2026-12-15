@@ -34,8 +34,12 @@ steps = 60 if 'slow' in url else 8
 if '--download-sections' in a:  # a clip: yt-dlp hands it to ffmpeg, which rewrites a time= line with \r
     a0, b0 = map(float, a[a.index('--download-sections')+1].lstrip('*').split('-'))
     n = 10
+    # like real yt-dlp: with --print it runs ffmpeg quietly, so time= lines only come with -stats
+    stats = '--downloader-args' in a and '-stats' in a[a.index('--downloader-args')+1]
     for i in range(n+1):
-        sys.stderr.write('frame=%d fps=30 size=%dKiB time=00:00:%05.2f bitrate=900kbits/s speed=2x\r' % (i*30, i*100, (b0-a0)*i/n)); sys.stderr.flush(); time.sleep(0.12)
+        x = (b0-a0)*i/n
+        if stats: sys.stderr.write('frame=%d fps=30 size=%dKiB time=%02d:%02d:%05.2f bitrate=900kbits/s speed=2x\r' % (i*30, i*100, x//3600, x%3600//60, x%60)); sys.stderr.flush()
+        time.sleep(0.12)
     sys.stderr.write('\n')
     open(out, 'wb').write(b'clip')
     print('ARGS ' + ' '.join(a), file=sys.stderr, flush=True)

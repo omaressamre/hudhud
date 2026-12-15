@@ -290,9 +290,6 @@
   "trimPlayEnd": {
     "message": "El final"
   },
-  "trimNoPreview": {
-    "message": "La vista previa no está disponible en este sitio"
-  },
   "trimSummary": {
     "message": "Fragmento $1"
   },
@@ -301,6 +298,21 @@
   },
   "trimMore": {
     "message": "Un segundo después"
+  },
+  "errHelperOld": {
+    "message": "Tu asistente es demasiado antiguo para recortar. Actualízalo primero (Ajustes → Asistente) y vuelve a intentarlo"
+  },
+  "trimReload": {
+    "message": "Recarga la página una vez para ver la vista previa"
+  },
+  "trimOtherVideo": {
+    "message": "El video de la página no es este (¿un anuncio?), así que no hay vista previa ahora"
+  },
+  "trimBlocked": {
+    "message": "El navegador bloqueó la reproducción: haz clic una vez en el video de la página y vuelve a intentarlo"
+  },
+  "trimNoVideo": {
+    "message": "No hay ningún video en esta página para la vista previa"
   },
   "downloadClip": {
     "message": "Descargar fragmento"

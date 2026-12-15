@@ -64,23 +64,33 @@
       }
       return best;
     };
-    let stopAt = null;
-    const videoCmd = (m) => {
-      if (window !== window.top) return null;
+    // preview: play [from, to] once, then pause. Our own seeks are marked; a seek by the user
+    // (or the page) cancels the stop, so the video is theirs again.
+    let stopAt = null, ourSeek = false, watched = null;
+    const onTime = (e) => { if (stopAt != null && e.target.currentTime >= stopAt) { stopAt = null; e.target.pause(); } };
+    const onSeek = () => { if (ourSeek) ourSeek = false; else stopAt = null; };
+    const watch = (v) => {
+      if (watched === v) return;
+      watched?.removeEventListener('timeupdate', onTime); watched?.removeEventListener('seeking', onSeek);
+      v.addEventListener('timeupdate', onTime); v.addEventListener('seeking', onSeek);
+      watched = v;
+    };
+    const jump = (v, t) => { if (Math.abs(v.currentTime - t) > 0.05) { ourSeek = true; v.currentTime = Math.max(0, t); } };
+    const videoCmd = async (m) => {
       const v = mainVideo();
-      if (!v) return { ok: false };
-      if (m.op === 'seek') { stopAt = null; v.currentTime = Math.max(0, m.t); if (m.pause) v.pause(); }
+      if (!v) return { ok: false, href: location.href };
+      watch(v);
+      let blocked = false;
+      if (m.op === 'seek') { stopAt = null; jump(v, m.t); if (m.pause) v.pause(); else if (m.play) await v.play().catch(() => { blocked = true; }); }
       if (m.op === 'play') {
         stopAt = m.to;
-        v.currentTime = Math.max(0, m.from);
-        v.play()?.catch?.(() => {});
-        const tick = () => { if (stopAt == null) return v.removeEventListener('timeupdate', tick); if (v.currentTime >= stopAt) { v.pause(); stopAt = null; v.removeEventListener('timeupdate', tick); } };
-        v.addEventListener('timeupdate', tick);
+        jump(v, m.from);
+        await v.play().catch(() => { blocked = true; stopAt = null; });
       }
-      return { ok: true, t: v.currentTime, d: v.duration, paused: v.paused };
+      return { ok: true, t: v.currentTime, d: v.duration, paused: v.paused, blocked, href: location.href };
     };
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (msg?.type === 'video') { sendResponse(videoCmd(msg)); return; }
+      if (msg?.type === 'video') { videoCmd(msg).then(sendResponse, () => sendResponse(null)); return true; }
       if (msg?.type === 'meta') {
         let selector = '';
         if (msg.selector) {

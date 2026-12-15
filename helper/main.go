@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -476,6 +477,7 @@ func info() map[string]any {
 	lim.mu.Unlock()
 	return map[string]any{
 		"version":       Version,
+		"features":      []string{"clip"}, // what this helper can do beyond downloading (the extension checks before offering it)
 		"ytdlp":         ytdlpVersion(),
 		"ffmpeg":        tool("ffmpeg") != "",
 		"deno":          tool("deno") != "",
@@ -697,7 +699,9 @@ func ytdlpArgs(q *Req, outDir, name, cookieFile string) []string {
 		args = append(args, "--merge-output-format", "mp4", "-S", "res,ext:mp4:m4a")
 	}
 	if c := q.clip(); c > 0 {
-		args = append(args, "--download-sections", fmt.Sprintf("*%s-%s", secs(q.ClipStart), secs(q.ClipEnd)))
+		args = append(args, "--download-sections", fmt.Sprintf("*%s-%s", secs(q.ClipStart), secs(q.ClipEnd)),
+			// yt-dlp runs ffmpeg with -loglevel quiet here (--print makes it quiet); -stats keeps its time= lines for the progress bar
+			"--downloader-args", "ffmpeg_i:-stats")
 		if !q.ClipFast {
 			args = append(args, "--force-keyframes-at-cuts")
 		}
@@ -1004,9 +1008,12 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 		want := name
 		if want == "" {
 			want = safeFileName(title)
-		}
-		if want != "" {
-			want += clipLabel(q)
+			if want == "" && q.clip() > 0 {
+				want = "video"
+			}
+			if want != "" {
+				want += clipLabel(q)
+			}
 		}
 		if final, rerr := giveRealName(outDir, workName(q), want, files[len(files)-1]); rerr == nil && final != "" {
 			files[len(files)-1] = final
@@ -1555,6 +1562,7 @@ func filmstrip(formats []ytFormat, duration float64, n int) map[string]any {
 		return nil
 	}
 	per := best.Rows * best.Columns
+	full := best.Fragments[0].Duration // every sheet but the last covers this long
 	tiles := []map[string]any{}
 	for i := 0; i < n; i++ {
 		t := (float64(i) + 0.5) / float64(n) * duration
@@ -1565,14 +1573,19 @@ func filmstrip(formats []ytFormat, duration float64, n int) map[string]any {
 			k++
 		}
 		fr := best.Fragments[k]
+		frames := per // frames on this sheet: the last one is cut short with its fragment
+		if full > 0 && fr.Duration < full {
+			frames = max(1, int(math.Round(fr.Duration/full*float64(per))))
+		}
 		idx := 0
-		if fr.Duration > 0 {
-			idx = min(per-1, int((t-start)/fr.Duration*float64(per)))
+		if full > 0 {
+			idx = min(frames-1, max(0, int((t-start)/full*float64(per))))
 		}
 		if !validURL(fr.URL) {
 			return nil
 		}
-		tiles = append(tiles, map[string]any{"url": fr.URL, "x": idx % best.Columns, "y": idx / best.Columns})
+		rows := (frames + best.Columns - 1) / best.Columns
+		tiles = append(tiles, map[string]any{"url": fr.URL, "x": idx % best.Columns, "y": idx / best.Columns, "rows": rows})
 	}
 	return map[string]any{"w": *best.Width, "h": *best.Height, "cols": best.Columns, "rows": best.Rows, "tiles": tiles}
 }

@@ -290,9 +290,6 @@
   "trimPlayEnd": {
     "message": "La fin"
   },
-  "trimNoPreview": {
-    "message": "L’aperçu n’est pas disponible sur ce site"
-  },
   "trimSummary": {
     "message": "Extrait $1"
   },
@@ -301,6 +298,21 @@
   },
   "trimMore": {
     "message": "Une seconde plus tard"
+  },
+  "errHelperOld": {
+    "message": "Ton assistant est trop ancien pour couper des extraits. Mets-le à jour d’abord (Réglages → Assistant) puis réessaie"
+  },
+  "trimReload": {
+    "message": "Recharge la page une fois pour avoir l’aperçu"
+  },
+  "trimOtherVideo": {
+    "message": "La vidéo de la page n’est pas celle-ci (une pub ?), donc pas d’aperçu pour l’instant"
+  },
+  "trimBlocked": {
+    "message": "Le navigateur a bloqué la lecture : clique une fois sur la vidéo de la page puis réessaie"
+  },
+  "trimNoVideo": {
+    "message": "Aucune vidéo sur cette page pour l’aperçu"
   },
   "downloadClip": {
     "message": "Télécharger l’extrait"

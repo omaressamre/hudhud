@@ -268,7 +268,8 @@ async function getState(tabId) {
     it.suggestedName = buildBaseName({ title, pageUrl: meta.pageUrl || pageUrl, url: it.url, selector: meta.selector, quality: it.variants?.[0]?.label || '' }, settings, r);
     it.engines = engines.filter((e) => e.available && getEngine(e.id).canHandle(it)).map((e) => e.id);
   }
-  return { items, engines, settings, pageUrl, notWeb: !/^https?:/i.test(pageUrl) };
+  const helperFeatures = engines.some((e) => e.id === 'native' && e.available) ? (await nativeInfo())?.features || [] : [];
+  return { items, engines, settings, pageUrl, helperFeatures, notWeb: !/^https?:/i.test(pageUrl) };
 }
 
 // ───────────── يوتيوب: اكتشاف تلقائي ─────────────
@@ -608,7 +609,11 @@ async function contextDownload(info, tab) {
 // ───────────── التحميل ─────────────
 async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null }) {
   if (clip && !(clip.end > clip.start && clip.start >= 0)) clip = null;
-  if (clip) engineId = 'native'; // only the helper cuts
+  if (clip) {
+    engineId = 'native'; // only the helper cuts
+    // an older helper would ignore the range and save the whole video as if it were the clip
+    if (!(await nativeInfo())?.features?.includes('clip')) { await i18nReady; throw new Error(t('errHelperOld')); }
+  }
   const settings = await getSettings();
   await i18nReady;
   if (item.drm) throw new Error(t('drmBlocked'));
@@ -681,6 +686,7 @@ async function pauseJob({ jobId }) {
   const { jobs = [] } = await chrome.storage.local.get('jobs');
   const j = jobs.find((x) => x.jobId === jobId);
   if (!j || j.state !== 'in_progress') return;
+  if (j.clip) throw new Error(t('errCantPause')); // ffmpeg can't continue a clip's half file
   if (j.engine === 'native') await nativeRequest('pause', { jobId }, 8000);
   else if (j.downloadId != null) await chrome.downloads.pause(j.downloadId);
   else throw new Error(t('errCantPause'));

@@ -290,9 +290,6 @@
   "trimPlayEnd": {
     "message": "Sonunu"
   },
-  "trimNoPreview": {
-    "message": "Bu sitede önizleme yok"
-  },
   "trimSummary": {
     "message": "Klip $1"
   },
@@ -301,6 +298,21 @@
   },
   "trimMore": {
     "message": "Bir saniye sonra"
+  },
+  "errHelperOld": {
+    "message": "Yardımcın klip kesmek için çok eski. Önce güncelle (Ayarlar → Yardımcı) ve tekrar dene"
+  },
+  "trimReload": {
+    "message": "Önizleme için sayfayı bir kez yenile"
+  },
+  "trimOtherVideo": {
+    "message": "Sayfada oynayan video bu değil (reklam mı?), şu an önizleme yok"
+  },
+  "trimBlocked": {
+    "message": "Tarayıcı oynatmayı engelledi: sayfadaki videoya bir kez tıkla ve tekrar dene"
+  },
+  "trimNoVideo": {
+    "message": "Bu sayfada önizleme yapılacak video yok"
   },
   "downloadClip": {
     "message": "Klibi indir"
