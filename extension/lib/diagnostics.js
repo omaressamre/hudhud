@@ -62,7 +62,7 @@ export function formatDiagnostics(d) {
   } else {
     lines.push('Helper: not connected');
   }
-  lines.push(`One-click updates: ${d.firefox ? 'Firefox (add-on updates from Firefox)' : yn(d.managed)}`);
+  lines.push(`One-click updates: ${d.firefox ? 'Firefox (add-on updates from Firefox)' : d.store ? 'Edge Add-ons (the store updates the extension; helper updates itself)' : yn(d.managed)}`);
   const s = d.settings || {};
   lines.push(`Settings: engine=${s.defaultEngine || '?'}, concurrent=${s.maxConcurrent ?? '?'}, hlsToMp4=${yn(s.hlsToMp4)}`);
   const fmt = (label, e) => {

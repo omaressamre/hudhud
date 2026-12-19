@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, findRule, buildBaseName, buildPath, buildRelDir, sani
 import { getEngine, engineStatus } from './engines/index.js';
 import { removeHeaderRule, addHeaderRule, ensureOffscreen, mediaUrlsOf } from './engines/browser.js';
 import { onNativeEvent, nativeInfo, request as nativeRequest, cookiesFor, cookieStoreFor, setNativeConfig, disconnectNative } from './engines/native.js';
-import { installer, IS_FIREFOX } from './lib/platform.js';
+import { installer, IS_FIREFOX, STORE_UPDATES, FROM_STORE } from './lib/platform.js';
 import { initI18n, t, tn, resolveLang } from './lib/i18n.js';
 import { latestRelease } from './lib/config.js';
 import { formatDiagnostics, browserName } from './lib/diagnostics.js';
@@ -1082,24 +1082,24 @@ async function checkHelperUpdate(force = false, maxAge = 12 * 3600_000) {
     if (!info) { await new Promise((r) => setTimeout(r, 4000)); info = await nativeInfo(true); }
     await chrome.storage.local.set({ helperUpdateAt: Date.now() });
     // the older of the extension and the helper decides (they ship together with one version).
-    // Firefox updates the extension itself, so there only the helper counts.
+    // Firefox and the stores update the extension themselves, so there only the helper counts.
     const ext = chrome.runtime.getManifest().version;
-    if (IS_FIREFOX && !info?.version) return null;
-    const current = IS_FIREFOX ? info.version : info?.version && cmpVer(info.version, ext) < 0 ? info.version : ext;
+    if (STORE_UPDATES && !info?.version) return null;
+    const current = STORE_UPDATES ? info.version : info?.version && cmpVer(info.version, ext) < 0 ? info.version : ext;
     const rel = await latestRelease(); // throws → null below (couldn't check)
     const latest = String(rel.tag_name || '').replace(/^v/, '');
     const newer = latest && cmpVer(latest, current) > 0;
-    const managed = newer && (IS_FIREFOX || (await isManagedInstall(info)));
+    const managed = newer && (STORE_UPDATES || (await isManagedInstall(info)));
     // what's new: the release notes (CHANGELOG section) in Arabic and English
     const notes = { ar: notesFor(rel.body, 'ar'), en: notesFor(rel.body, 'en'), url: rel.html_url || '' };
-    await chrome.storage.local.set({ helperUpdate: newer ? { latest, current, managed, helperOnly: IS_FIREFOX, extDir: info?.extDir || '', notes } : null });
+    await chrome.storage.local.set({ helperUpdate: newer ? { latest, current, managed, helperOnly: STORE_UPDATES, extDir: info?.extDir || '', notes } : null });
     return newer ? latest : ''; // '' = up to date, null = couldn't check
   } catch { return null; }
 }
 
 /** is Chrome running Hudhud from the installer's folder? (Firefox: always fine) */
 async function installStatus() {
-  if (IS_FIREFOX) return { managed: true, extDir: '' };
+  if (STORE_UPDATES) return { managed: true, extDir: '' };
   const info = (await nativeInfo()) || (await nativeInfo(true));
   return { managed: await isManagedInstall(info), extDir: info?.extDir || '' };
 }
@@ -1109,7 +1109,7 @@ async function refreshManaged() {
   const { helperUpdate: up } = await chrome.storage.local.get('helperUpdate');
   if (!up || up.managed) return up;
   const info = (await nativeInfo()) || (await nativeInfo(true));
-  const next = { ...up, managed: IS_FIREFOX ? !!info : await isManagedInstall(info), extDir: info?.extDir || '' };
+  const next = { ...up, managed: STORE_UPDATES ? !!info : await isManagedInstall(info), extDir: info?.extDir || '' };
   await chrome.storage.local.set({ helperUpdate: next });
   return next;
 }
@@ -1137,8 +1137,9 @@ async function diagnostics() {
     os: plat.os || '?', arch: plat.arch || '',
     uiLang: settings.uiLang,
     helper: info,
-    managed: IS_FIREFOX ? true : await isManagedInstall(info),
+    managed: STORE_UPDATES ? true : await isManagedInstall(info),
     firefox: IS_FIREFOX,
+    store: FROM_STORE,
     settings: { defaultEngine: settings.defaultEngine, maxConcurrent: settings.maxConcurrent, hlsToMp4: settings.hlsToMp4 },
     lastError: last ? { error: last.error, engine: last.engine, kind: last.kind, host, at: last.endedAt } : null,
     earlierErrors: errs.slice(1).map((j) => ({ error: j.error, engine: j.engine, kind: j.kind, host: hostOf(j), at: j.endedAt })),
@@ -1152,7 +1153,7 @@ async function selfUpdate() {
   const { jobs: now = [] } = await chrome.storage.local.get('jobs');
   if (now.some((j) => j.state === 'in_progress')) throw new Error(t('updateBusy'));
   const info = await nativeInfo(true);
-  if (IS_FIREFOX) {
+  if (STORE_UPDATES) {
     // Firefox keeps the extension up to date; the helper replaces only itself
     const res = await nativeRequest('selfUpdate', { helperOnly: true }, 15 * 60_000);
     disconnectNative(); // the next request starts the new helper

@@ -9,6 +9,8 @@
 set -u
 
 EXT_ID="${HUDHUD_EXTENSION_ID:-gdcallopdofegjbibhflneideofehmpk}"
+# Hudhud from the Edge Add-ons store has the store's own id: the helper answers it too (empty until listed)
+EDGE_STORE_ID=""
 GECKO_ID="${HUDHUD_GECKO_ID:-hudhud@omaressamre.github.io}"
 HOST_NAME="com.hudhud.helper"
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -258,7 +260,7 @@ MANIFEST="{
   \"description\": \"Hudhud Helper (yt-dlp + ffmpeg)\",
   \"path\": \"$DEST/hudhud-helper\",
   \"type\": \"stdio\",
-  \"allowed_origins\": [\"chrome-extension://$EXT_ID/\"]
+  \"allowed_origins\": [\"chrome-extension://$EXT_ID/\"${EDGE_STORE_ID:+, \"chrome-extension://$EDGE_STORE_ID/\"}]
 }"
 if [ "$OSN" = darwin ]; then
   AS="$HOME/Library/Application Support"

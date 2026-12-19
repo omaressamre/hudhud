@@ -7,6 +7,9 @@ param(
     [string]$ExtensionId = 'gdcallopdofegjbibhflneideofehmpk',
     [string]$GeckoId = 'hudhud@omaressamre.github.io'
 )
+# Hudhud from the Edge Add-ons store has the store's own id: the helper answers it too (empty until listed)
+$EdgeStoreId = ''
+
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -313,7 +316,7 @@ try {
         description     = 'Hudhud Helper (yt-dlp + ffmpeg)'
         path            = $exe
         type            = 'stdio'
-        allowed_origins = @("chrome-extension://$ExtensionId/")
+        allowed_origins = @(@("chrome-extension://$ExtensionId/") + @($EdgeStoreId | Where-Object { $_ } | ForEach-Object { "chrome-extension://$_/" }))
     } | ConvertTo-Json
     [IO.File]::WriteAllText($manifestPath, $manifest, (New-Object Text.UTF8Encoding $false))
 
