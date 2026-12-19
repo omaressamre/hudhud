@@ -11,6 +11,10 @@ class H(http.server.SimpleHTTPRequestHandler):
             vid = q.get('v', [u.path.split('/')[-1]])[0]
             html = f'<!doctype html><html><head><meta charset="utf-8"><title>Video {vid} - YouTube</title></head><body><h1>{vid}</h1>{'<video src="/v125.mp4" muted playsinline width="640" height="360"></video>' if 'withvideo' in vid else ''}</body></html>'.encode()
             self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length', str(len(html))); self.end_headers(); self.wfile.write(html); return
+        if u.path.startswith(('/reel/', '/reels/', '/p/')):  # an Instagram / Facebook post page
+            vid = u.path.strip('/').split('/')[-1]
+            html = f'<!doctype html><html><head><meta charset="utf-8"><title>Instagram</title></head><body>{'' if 'photo' in vid else '<video src="/v125.mp4" muted playsinline width="360" height="640"></video>'}</body></html>'.encode()
+            self.send_response(200); self.send_header('Content-Type','text/html; charset=utf-8'); self.send_header('Content-Length', str(len(html))); self.end_headers(); self.wfile.write(html); return
         if 'needref' in q and not self.headers.get('Referer'):  # like TikTok: only the page's own player may load it
             body = b'<html><body>Forbidden</body></html>'
             self.send_response(403); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body); return

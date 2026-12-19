@@ -140,3 +140,20 @@ export function itemId(url) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);
 }
+
+// The page of one Facebook / Instagram video (a reel, a post, a watch link), not a feed: yt-dlp takes it
+// whole, so it gets a page card like a YouTube video (qualities, MP3, clips)
+export function socialVideo(url) {
+  try {
+    const u = new URL(url), h = u.hostname.replace(/^(www|m|web|business)\./, '');
+    let m;
+    if (h === 'instagram.com' && (m = /^\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]{5,})/.exec(u.pathname))) return { site: 'Instagram', id: 'ig-' + m[1] };
+    if (h === 'facebook.com') {
+      if ((m = /^\/reels?\/(\d{5,})/.exec(u.pathname))) return { site: 'Facebook', id: 'fb-' + m[1] };
+      const v = u.searchParams.get('v') || '';
+      if (/^\/watch\/?$/.test(u.pathname) && /^\d{5,}$/.test(v)) return { site: 'Facebook', id: 'fb-' + v };
+      if ((m = /^\/[^/]+\/videos\/(?:[^/]+\/)?(\d{5,})/.exec(u.pathname))) return { site: 'Facebook', id: 'fb-' + m[1] };
+    }
+  } catch {}
+  return null;
+}

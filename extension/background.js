@@ -1,4 +1,4 @@
-import { classify, itemId, extFor } from './lib/detect.js';
+import { classify, itemId, extFor, socialVideo } from './lib/detect.js';
 import { sniffMp4 } from './lib/mp4.js';
 import { pairItems } from './lib/pair.js';
 import { parseM3U8, qualityLabel } from './lib/hls.js';
@@ -343,12 +343,18 @@ function cleanTitle(t) {
 }
 
 async function syncPageItem(tabId, url, title) {
-  const id = youtubeId(url);
+  const id = youtubeId(url), social = id ? null : socialVideo(url);
   let fresh = null;
   await withTab(tabId, (cur) => {
     let changed = false;
     for (const [k, it] of Object.entries(cur.items)) {
-      if (it.kind === 'page' && ((it.ytId && it.ytId !== id) || (!it.ytId && it.pageUrl !== url))) { delete cur.items[k]; changed = true; }
+      if (it.kind === 'page' && ((it.ytId && it.ytId !== id) || (it.socialId && it.socialId !== social?.id) || (!it.ytId && !it.socialId && it.pageUrl !== url))) { delete cur.items[k]; changed = true; }
+    }
+    if (social && !cur.items[social.id]) {
+      // its title and picture come from the helper: these sites' tab titles say little ("Facebook")
+      cur.items[social.id] = { id: social.id, kind: 'page', site: social.site, url, pageUrl: url, socialId: social.id, ext: 'mp4', detectedAt: Date.now(), title: '', thumb: null, thumbTried: true };
+      changed = true;
+      fresh = social.id;
     }
     if (id) {
       const key = 'yt-' + id;
@@ -378,7 +384,8 @@ let prefetchWaiting = null, prefetchBusy = false;
 async function prefetchProbe(tabId, itemId) {
   try {
     const tab = await chrome.tabs.get(tabId);
-    if (!/[?&]v=/.test(tab.url || '') || /\/shorts\//.test(tab.url || '')) return;
+    const yt = /[?&]v=/.test(tab.url || '') && !/\/shorts\//.test(tab.url || '');
+    if (!yt && !socialVideo(tab.url || '')) return;
     prefetchWaiting = { tabId, itemId, url: tab.url };
     await new Promise((r) => setTimeout(r, 2000));
     if (prefetchBusy || prefetchWaiting?.itemId !== itemId) return;
@@ -392,7 +399,7 @@ async function prefetchProbe(tabId, itemId) {
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.url || info.title || info.status === 'complete') {
     const url = info.url || tab.url;
-    if (url && (youtubeId(url) || info.url)) syncPageItem(tabId, url, tab.title);
+    if (url && (youtubeId(url) || socialVideo(url) || info.url)) syncPageItem(tabId, url, tab.title);
   }
 });
 
@@ -427,7 +434,11 @@ async function probeItem({ tabId, itemId: id }) {
     const x = c.items[id];
     if (!x) return false;
     x.probed = true;
+    // a Facebook / Instagram page that turned out to have no video (a photo post), or that the helper
+    // can't read: no card, the videos found on the page stay in the list
+    if (x.socialId && (error || !data?.duration)) { delete c.items[id]; return; }
     if (error) { x.probeError = error; return; }
+    if (!x.thumb && /^https:/.test(data.thumbnail || '')) x.thumb = data.thumbnail;
     delete x.probeError;
     x.variants = (data.heights || []).map((h) => ({ height: h, label: `${h}p`, size: data.sizes?.[h] || null }));
     x.audioSizes = data.audioSizes || null;

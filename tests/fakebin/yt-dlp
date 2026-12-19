@@ -29,6 +29,11 @@ if 'isoseg' in url:  # LinkedIn sends plain videos as "video/iso.segment"
 if 'fail' in url and 'ytfail' not in url: print('ERROR: [generic] Unsupported URL: ' + url, file=sys.stderr); sys.exit(1)
 if '-J' in a and '--yes-playlist' in a and 'list=' in url:
     print(json.dumps({'_type': 'playlist', 'title': 'قايمة تجريبية', 'entries': [{}]*12})); sys.exit(0)
+if '-J' in a and ('instagram.com' in url or 'facebook.com' in url):
+    # no storyboards on these sites; a photo post has no video at all
+    if 'photo' in url: print('ERROR: [Instagram] photo1: There is no video in this post', file=sys.stderr); sys.exit(1)
+    print(json.dumps({'title': 'ريل تجريبي', 'thumbnail': 'https://example.invalid/t.jpg', 'duration': 125.0, 'extractor_key': 'Instagram' if 'instagram' in url else 'Facebook', 'uploader': 'someone',
+      'formats': [{'height': 1280, 'vcodec': 'avc1', 'acodec': 'none', 'ext': 'mp4', 'filesize': 9000000}, {'height': None, 'vcodec': 'none', 'acodec': 'mp4a', 'ext': 'm4a', 'filesize': 1000000}]})); sys.exit(0)
 if '-J' in a:
     if 'slowprobe' in url: time.sleep(3)
     print(json.dumps({'title': 'Fake Page Title', 'thumbnail': 'https://example.invalid/t.jpg', 'duration': 125.0, 'extractor_key': 'Generic',

@@ -5,7 +5,16 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const L = HERE + '../extension/lib/';
 const SITE = process.env.HH_SITE || HERE + '.fixtures/site';
 const REMUX = process.env.HH_REMUX || HERE + '.fixtures/remux';
-const { classify, itemId, extFor } = await import(L + 'detect.js');
+const { classify, itemId, extFor, socialVideo } = await import(L + 'detect.js');
+// a single Facebook / Instagram video's page gets a page card; feeds, profiles and photos-only links don't
+for (const [u, want] of [
+  ['https://www.instagram.com/reel/C9abcDEF12/', 'ig-C9abcDEF12'], ['https://www.instagram.com/reels/C9abcDEF12/', 'ig-C9abcDEF12'],
+  ['https://www.instagram.com/p/C9abcDEF12/?igsh=x', 'ig-C9abcDEF12'], ['https://www.instagram.com/someone/reel/C9abcDEF12/', 'ig-C9abcDEF12'],
+  ['https://www.facebook.com/reel/1234567890', 'fb-1234567890'], ['https://m.facebook.com/watch/?v=1234567890', 'fb-1234567890'],
+  ['https://www.facebook.com/somepage/videos/1234567890/', 'fb-1234567890'], ['https://www.facebook.com/somepage/videos/a-title/1234567890', 'fb-1234567890'],
+  ['https://www.instagram.com/', null], ['https://www.instagram.com/someone/', null], ['https://www.facebook.com/', null],
+  ['https://www.facebook.com/watch/', null], ['https://www.facebook.com/groups/1234567890', null], ['https://example.com/reel/C9abcDEF12/', null],
+]) assert.equal(socialVideo(u)?.id ?? null, want, u);
 const { parseM3U8 } = await import(L + 'hls.js');
 const { buildBaseName, buildPath, findRule, sanitizeSegment } = await import(L + 'naming.js');
 const H = (o) => Object.entries(o).map(([name, value]) => ({ name, value }));
