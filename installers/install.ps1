@@ -8,7 +8,7 @@ param(
     [string]$GeckoId = 'hudhud@omaressamre.github.io'
 )
 # Hudhud from the Edge Add-ons store has the store's own id: the helper answers it too (empty until listed)
-$EdgeStoreId = ''
+$EdgeStoreId = 'bpaeihbclacjlffpffijkdcmnmcgbill'
 
 
 $ErrorActionPreference = 'Stop'

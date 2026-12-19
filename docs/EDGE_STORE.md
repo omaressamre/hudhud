@@ -6,7 +6,7 @@ Branch: `edge-store`. Nothing here is released yet.
 
 - **Package:** `scripts/edge-store.sh` → `dist/hudhud-vX.Y.Z-edge-store.zip`. It holds the extension folder without the manifest `"key"`, so the store gives Hudhud its own id. It is not a release asset.
 - **Updates:** a store install has the store's `update_url` and its own id (`FROM_STORE` in lib/platform.js). Edge updates the extension, and "Update now" replaces only the helper (`STORE_UPDATES`, the same path Firefox uses). The extension never replaces its own files there, as the store policy requires.
-- **Helper:** the installers also allow `EDGE_STORE_ID` (install.sh) / `$EdgeStoreId` (install.ps1). These are **empty until the store gives us the id** (see the steps below). Until then, a store install can't reach the helper.
+- **Helper:** the installers also allow `EDGE_STORE_ID` (install.sh) / `$EdgeStoreId` (install.ps1). The store id is `bpaeihbclacjlffpffijkdcmnmcgbill` (set Dec 19).
 - **Diagnostics:** one-click updates show "Edge Add-ons (the store updates the extension; helper updates itself)".
 - **Test:** e2e23 loads the store package under its own id and checks that it knows it's from a store and reaches the helper.
 

@@ -10,7 +10,7 @@ set -u
 
 EXT_ID="${HUDHUD_EXTENSION_ID:-gdcallopdofegjbibhflneideofehmpk}"
 # Hudhud from the Edge Add-ons store has the store's own id: the helper answers it too (empty until listed)
-EDGE_STORE_ID=""
+EDGE_STORE_ID="bpaeihbclacjlffpffijkdcmnmcgbill"
 GECKO_ID="${HUDHUD_GECKO_ID:-hudhud@omaressamre.github.io}"
 HOST_NAME="com.hudhud.helper"
 SRC="$(cd "$(dirname "$0")" && pwd)"
