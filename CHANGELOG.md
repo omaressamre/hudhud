@@ -4,6 +4,16 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.15.0 — 2026-12-19
+
+### English
+- Clips on Facebook and Instagram: a reel, a video post or a Facebook watch / page video now gets the big page card, with qualities, MP3 and the scissors to save just a part.
+- Arabic file names read right-to-left in the downloads list.
+
+### العربية
+- القص في فيسبوك وإنستجرام: الريلز وبوستات الفيديو وفيديوهات صفحات فيسبوك بقى ليها الكارت الكبير، فيه الجودات وMP3 والمقص عشان تحفظ الجزء اللي عايزه بس.
+- أسماء الملفات العربي بقت تتقري من اليمين للشمال في قايمة التحميلات.
+
 ## 0.14.0 — 2026-12-16
 
 ### English

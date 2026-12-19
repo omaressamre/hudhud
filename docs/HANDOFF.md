@@ -217,7 +217,7 @@ More detail: `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `README.md`, `CONTRIBUTI
   - `safeFileName` trims leading dots (a title like ".video" made a hidden file).
   - Tests: edge_test.go (odd titles: emoji, RTL marks, %, [], reserved names, 400-char titles), e2e16 (pause→cancel, odd title end to end).
 
-**On main, not released yet**
+**Released in 0.15.0 (Dec 19)**
 - Clips on Facebook / Instagram: a single video's page (`socialVideo()` in lib/detect.js: IG /reel/, /reels/, /p/, /tv/; FB /reel/, /watch?v=, /<page>/videos/<id>) gets a page card like YouTube (`socialId` item, asked from the helper after 2 s on the page), so the scissors, qualities and MP3 work there. No storyboards on these sites: the trim strip is plain, the preview uses the page's own video. A page whose probe fails or has no duration (photo post, carousel) loses its card; the videos caught from the network stay. Feeds get no card. Test: e2e22.
 - Jobs list: Arabic file names laid out right-to-left (`unicode-bidi: plaintext`).
 
