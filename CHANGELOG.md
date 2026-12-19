@@ -4,6 +4,16 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.15.1 — 2026-12-19
+
+### English
+- Getting ready for the Microsoft Edge Add-ons store: the helper also works with Hudhud installed from the store, and there Edge updates the extension while "Update now" updates only the helper.
+- The privacy policy names every browser Hudhud runs in, Edge and its store included.
+
+### العربية
+- تجهيزات لمتجر Microsoft Edge Add-ons: المساعد بقى يشتغل كمان مع هدهد المتسطّب من المتجر، وهناك Edge هو اللي بيحدّث الإضافة و«حدّث دلوقتي» بتحدّث المساعد بس.
+- سياسة الخصوصية بقت تذكر كل المتصفحات اللي هدهد بيشتغل عليها، ومنها Edge ومتجره.
+
 ## 0.15.0 — 2026-12-19
 
 ### English
