@@ -2,6 +2,8 @@
 
 **Short version: Hudhud collects nothing.**
 
+This covers Hudhud (the extension and its helper) in every browser it runs in: Microsoft Edge (also when installed from the Edge Add-ons store), Chrome, Brave and other Chromium browsers, and Firefox.
+
 - **No analytics, no telemetry, no accounts.** The extension and the helper never send data about you or your usage to the developer or anyone else.
 - **Network requests Hudhud makes:**
   - the media you choose to download, fetched from the site that serves it, with your browser's normal cookies for that site (in a private/incognito window, that window's own cookies, or none). In Chrome and Edge a plain file from a private window is saved by the helper when it's installed, so it stays out of the browser's download history; without the helper the browser saves it and lists it in the normal download history;
