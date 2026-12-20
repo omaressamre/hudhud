@@ -20,6 +20,8 @@ Hudhud does **not** circumvent DRM. Encrypted streams (Netflix, Shahid, etc.) ar
 
 ## Install
 
+**Microsoft Edge:** get it from the [Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/bpaeihbclacjlffpffijkdcmnmcgbill). It updates itself through Edge. For YouTube, clips and MP3 also run the installer for your system below — the helper works with the store version too (skip the "Load unpacked" step).
+
 Hudhud is not in the Chrome Web Store. Get it from the [latest release](https://github.com/omaressamre/hudhud/releases/latest) — one zip per system contains both the extension and the helper:
 
 | System | Download | Run |

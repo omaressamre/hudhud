@@ -32,6 +32,7 @@ const EN = {
   dlExtOnly: 'Just the extension, without the helper (advanced)',
   dlWarn: 'Windows, macOS or your antivirus warned you? Why, and how to continue',
   ffSub: 'Signed add-on that updates itself. For YouTube, also get the helper for your system above.',
+  edgeTitle: 'From the Microsoft Edge store', edgeSub: 'One click from the store, and it updates itself. For YouTube and clips, get the helper for your system above and run it; no need to add the extension again.',
   ffMain: 'Add Hudhud to Firefox', ffMainSub: 'Then get the helper below for YouTube and playlists',
   osWin: 'install.bat', osMac: 'install.command', osLinux: 'bash install.sh',
   dlNote: 'The helper uses yt-dlp, ffmpeg and Deno, downloaded from their official sources during install.',

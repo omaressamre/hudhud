@@ -1,6 +1,6 @@
 # Hudhud on the Microsoft Edge Add-ons store
 
-Status: 0.15.1 submitted Dec 19, in review (Microsoft says up to 7 business days). Store ID `0RDCKD462ZM4`, CRX ID `bpaeihbclacjlffpffijkdcmnmcgbill`. Store page (once live): https://microsoftedge.microsoft.com/addons/detail/bpaeihbclacjlffpffijkdcmnmcgbill
+Status: 0.15.1 approved and live (Dec 20). Store ID `0RDCKD462ZM4`, CRX ID `bpaeihbclacjlffpffijkdcmnmcgbill`. Store page (once live): https://microsoftedge.microsoft.com/addons/detail/bpaeihbclacjlffpffijkdcmnmcgbill
 
 For every new version: `scripts/edge-store.sh`, upload the zip in Partner Center → Packages → Replace, paste the certification notes again (they're required each time), Publish. Release on GitHub first.
 
