@@ -44,6 +44,11 @@ jobs:
           Copy-Item extension stage/extension -Recurse
           $v = (Get-Content extension/manifest.json -Raw | ConvertFrom-Json).version
           ./scripts/make-setup.ps1 -Stage stage -Version $v -Out setup -Test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Hudhud-Setup-test
+          path: setup/Hudhud-Setup.exe
+          retention-days: 14
 
   check:
     runs-on: ubuntu-latest
