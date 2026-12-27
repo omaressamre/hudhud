@@ -111,7 +111,9 @@ async function loadRelease() {
     const ext = find(/^hudhud-v[\d.]+-extension-only\.zip$/) || find(/^hudhud-extension-.*\.zip$/);
     if (ext) document.querySelector('[data-extonly]').href = ext.browser_download_url;
     document.querySelectorAll('.os-card').forEach((card) => {
-      const a = find(new RegExp(`^hudhud-v[\\d.]+-${card.dataset.os}\\.zip$`));
+      // Windows: the setup with a window when the release has one (from 0.16), else the zip
+      const a = (card.dataset.os === 'windows' && find(/^Hudhud-Setup\.exe$/)) || find(new RegExp(`^hudhud-v[\\d.]+-${card.dataset.os}\\.zip$`));
+      if (a && /\.exe$/.test(a.name)) { const sm = card.querySelector('small'); sm.removeAttribute('data-i18n'); sm.textContent = 'Hudhud-Setup.exe'; }
       if (a) card.href = a.browser_download_url;
     });
     const mine = document.querySelector('.os-card.mine');

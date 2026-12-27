@@ -89,10 +89,34 @@ jobs:
     outputs:
       tag: ${{ steps.ver.outputs.tag }}
 
+  # Hudhud-Setup.exe: the Windows installer with a window, built from the windows zip and tried once
+  # (silent install, checks, uninstall) before it goes out.
+  setup-exe:
+    needs: release
+    runs-on: windows-latest
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Build and try Hudhud-Setup.exe
+        shell: pwsh
+        run: |
+          Expand-Archive "dist/hudhud-$env:TAG-windows.zip" -DestinationPath stage -Force
+          ./scripts/make-setup.ps1 -Stage stage -Version $env:TAG.TrimStart('v') -Out setup -Test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setup
+          path: setup/Hudhud-Setup.exe
+          if-no-files-found: error
+
   # Signing and publishing in their own job: the key is never in the job that runs the tests and the
   # build, and what gets signed is checked here against the files themselves.
   publish:
-    needs: release
+    needs: [release, setup-exe]
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.release.outputs.tag }}
@@ -109,8 +133,15 @@ jobs:
         with:
           name: notes
           path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: setup
+          path: dist
       - name: The checksums match the files
-        run: cd dist && sha256sum -c SHA256SUMS.txt && [ "$(wc -l < SHA256SUMS.txt)" = "$(ls *.zip *.xpi 2>/dev/null | wc -l)" ]
+        run: |
+          cd dist
+          sha256sum Hudhud-Setup.exe >> SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt && [ "$(wc -l < SHA256SUMS.txt)" = "$(ls *.zip *.xpi *.exe 2>/dev/null | wc -l)" ]
       - name: Sign the checksums (the helper installs only signed updates)
         env:
           HUDHUD_SIGNING_KEY: ${{ secrets.HUDHUD_SIGNING_KEY }}
@@ -121,6 +152,7 @@ jobs:
         run: |
           shopt -s nullglob
           extra=(dist/*.xpi); [ -f dist/updates.json ] && extra+=(dist/updates.json)
+          extra+=(dist/Hudhud-Setup.exe)
           node scripts/latest-json.mjs "$TAG" "$RUNNER_TEMP/notes.md" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig > dist/latest.json
           gh release create "$TAG" dist/*.zip "${extra[@]}" dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig dist/latest.json \
             --target "$GITHUB_SHA" --title "Hudhud $TAG" --notes-file "$RUNNER_TEMP/notes.md"

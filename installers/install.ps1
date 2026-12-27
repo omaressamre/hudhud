@@ -5,7 +5,10 @@
 # you can close this window at any time and run install.bat again - it continues where it stopped.
 param(
     [string]$ExtensionId = 'gdcallopdofegjbibhflneideofehmpk',
-    [string]$GeckoId = 'hudhud@omaressamre.github.io'
+    [string]$GeckoId = 'hudhud@omaressamre.github.io',
+    # Hudhud-Setup.exe runs this script hidden and shows its own window: it reads the progress from
+    # this file (key=value lines, ASCII only) and opens the setup guide itself
+    [string]$StatusFile = ''
 )
 # Hudhud from the Edge Add-ons store has the store's own id: the helper answers it too (empty until listed)
 $EdgeStoreId = 'bpaeihbclacjlffpffijkdcmnmcgbill'
@@ -27,8 +30,24 @@ $script:StepNo = 0
 
 function Set-Title([string]$t) { try { $Host.UI.RawUI.WindowTitle = "Hudhud install - $t" } catch {} }
 
-function Step([string]$msg) {
+# ── the status the setup window shows ──
+$script:Status = [ordered]@{ state = 'running'; step = 0; steps = $Steps; id = ''; pct = -1; done = 0; total = 0; speed = 0; eta = '' }
+$script:StatusAt = [DateTime]::MinValue
+function Write-Status([hashtable]$Set = @{}, [switch]$Now) {
+    if (-not $StatusFile) { return }
+    foreach ($k in $Set.Keys) { $script:Status[$k] = $Set[$k] }
+    if (-not $Now -and ([DateTime]::UtcNow - $script:StatusAt).TotalMilliseconds -lt 250) { return }
+    $script:StatusAt = [DateTime]::UtcNow
+    $text = ($script:Status.Keys | ForEach-Object { "$_=" + (("" + $script:Status[$_]) -replace '[\r\n]+', ' ' -replace '[^\x20-\x7E]', '?') }) -join "`r`n"
+    try {
+        [IO.File]::WriteAllText("$StatusFile.tmp", $text, [Text.Encoding]::ASCII)
+        Move-Item "$StatusFile.tmp" $StatusFile -Force
+    } catch {}
+}
+
+function Step([string]$id, [string]$msg) {
     $script:StepNo++
+    Write-Status @{ step = $script:StepNo; id = $id; pct = -1; done = 0; total = 0; speed = 0; eta = '' } -Now
     Write-Host ''
     Write-Host ("[{0}/{1}] {2}" -f $script:StepNo, $Steps, $msg) -ForegroundColor Cyan
     Set-Title $msg
@@ -63,6 +82,9 @@ function Show-Progress([string]$Label, [long]$Done, [long]$Total, [double]$Speed
         Set-Title ("{0} {1}" -f $Label, (Format-Size $Done))
     }
     Write-Host -NoNewline ("`r" + $line.PadRight(86))
+    $p = if ($Total -gt 0) { [math]::Min(100, [math]::Floor($Done * 100 / $Total)) } else { -1 }
+    $e = if ($Total -gt 0 -and $Speed -gt 0) { Format-Time (($Total - $Done) / $Speed) } else { '' }
+    Write-Status @{ pct = $p; done = $Done; total = $Total; speed = [long]$Speed; eta = $e }
 }
 
 # تحميل بيكمّل من مكان ما وقف (ملف .part) وبيعيد المحاولة لوحده لو النت فصل
@@ -222,7 +244,7 @@ try {
     Write-Host 'Tip: if you close this window, just run install.bat again - downloads resume.' -ForegroundColor DarkGray
     New-Item -ItemType Directory -Force -Path $Dest, $Cache | Out-Null
 
-    Step 'Helper program'
+    Step 'helper' 'Helper program'
     $exeSrc = Join-Path $Src 'hudhud-helper.exe'
     if (-not (Test-Path $exeSrc)) {
         $script:NoExe = $true
@@ -242,7 +264,7 @@ try {
     Unblock-File $exe -ErrorAction SilentlyContinue
     Ok $exe
 
-    Step 'yt-dlp (~18 MB)'
+    Step 'ytdlp' 'yt-dlp (~18 MB)'
     $yt = Join-Path $Dest 'yt-dlp.exe'
     if (Test-Exe $yt '--version') {
         Info 'already installed, checking for updates...'
@@ -259,7 +281,7 @@ try {
     if (-not (Test-Exe $yt '--version')) { throw 'yt-dlp.exe does not run (antivirus?)' }
     Ok ("yt-dlp " + (& $yt --version).Trim())
 
-    Step 'ffmpeg (one time only, the biggest download)'
+    Step 'ffmpeg' 'ffmpeg (one time only, the biggest download)'
     $ff = Join-Path $Dest 'ffmpeg.exe'
     if (Test-Exe $ff '-version') {
         Info 'already installed'
@@ -269,7 +291,7 @@ try {
     if (-not (Test-Exe $ff '-version')) { throw 'ffmpeg.exe does not run (antivirus?)' }
     Ok 'ffmpeg ready'
 
-    Step 'Deno (one time only, needed by yt-dlp for YouTube)'
+    Step 'deno' 'Deno (one time only, needed by yt-dlp for YouTube)'
     $deno = Join-Path $Dest 'deno.exe'
     if (Test-Exe $deno '--version') {
         Info 'already installed'
@@ -282,7 +304,7 @@ try {
     $ErrorActionPreference = 'Stop'
     Ok "$denoVer"
 
-    Step 'Hudhud extension'
+    Step 'extension' 'Hudhud extension'
     $extSrc = Join-Path $Src 'extension'
     $ext = Join-Path $Dest 'extension'
     $script:FirstExt = $false
@@ -309,7 +331,7 @@ try {
         Info 'no extension folder in this package, skipping'
     }
 
-    Step 'Registering with Chrome, Edge, Brave and Firefox'
+    Step 'register' 'Registering with Chrome, Edge, Brave and Firefox'
     $manifestPath = Join-Path $Dest "$HostName.json"
     $manifest = [ordered]@{
         name            = $HostName
@@ -347,7 +369,16 @@ try {
 
     Set-Title 'done'
     Write-Host ''
-    if ($script:FirstExt) {
+    # Hudhud already added from the Edge Add-ons store: no "Load unpacked" step for this person
+    $fromStore = [bool](Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\*\Extensions') -Directory -Filter $EdgeStoreId -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($StatusFile) {
+        Write-Status @{ state = 'done'; pct = 100; firstExt = [int][bool]$script:FirstExt; store = [int]$fromStore } -Now
+        if ($script:FirstExt -and -not $fromStore) { try { Set-Clipboard -Value $ext } catch {} }
+        exit 0
+    }
+    if ($fromStore) {
+        Write-Host 'Done! Hudhud from the Edge store will find the helper by itself (restart Edge if it doesn''t).' -ForegroundColor Green
+    } elseif ($script:FirstExt) {
         Write-Host 'Done! One last step: add the extension to your browser.' -ForegroundColor Green
         Write-Host "Extension folder (copied to your clipboard): $ext" -ForegroundColor Cyan
         try { Set-Clipboard -Value $ext } catch {}
@@ -362,6 +393,8 @@ try {
     exit 0
 } catch {
     Set-Title 'error'
+    Write-Status @{ state = 'error'; error = $_.Exception.Message; noexe = [int][bool]$script:NoExe } -Now
+    if ($StatusFile) { exit 1 }
     Write-Host ''
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
     if ($script:NoExe) {

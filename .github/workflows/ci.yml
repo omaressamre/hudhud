@@ -26,6 +26,25 @@ jobs:
           node scripts/sign-sums.mjs "$RUNNER_TEMP/t.txt" > "$RUNNER_TEMP/t.sig"
           node scripts/sign-sums.mjs --verify "$RUNNER_TEMP/t.txt" "$RUNNER_TEMP/t.sig"
 
+  # Hudhud-Setup.exe from this commit: built, installed silently on Windows, checked, uninstalled
+  windows-setup:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+      - name: Build, install, check, uninstall
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force stage | Out-Null
+          Push-Location helper; $env:CGO_ENABLED = '0'; go build -trimpath -ldflags '-s -w' -o ../stage/hudhud-helper.exe .; Pop-Location
+          Copy-Item installers/install.ps1, installers/uninstall.ps1, installers/setup.html stage/
+          Copy-Item extension stage/extension -Recurse
+          $v = (Get-Content extension/manifest.json -Raw | ConvertFrom-Json).version
+          ./scripts/make-setup.ps1 -Stage stage -Version $v -Out setup -Test
+
   check:
     runs-on: ubuntu-latest
     steps:

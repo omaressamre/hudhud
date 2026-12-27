@@ -26,11 +26,11 @@ Hudhud is not in the Chrome Web Store. Get it from the [latest release](https://
 
 | System | Download | Run |
 |---|---|---|
-| Windows | `hudhud-vX.Y.Z-windows.zip` | `install.bat` |
+| Windows | `Hudhud-Setup.exe` (or `hudhud-vX.Y.Z-windows.zip`) | the setup (or `install.bat` from the zip) |
 | macOS | `hudhud-vX.Y.Z-macos.zip` | `install.command` |
 | Linux | `hudhud-vX.Y.Z-linux.zip` | `bash install.sh` |
 
-1. Unzip and run the installer. It is per-user (no admin), downloads yt-dlp, ffmpeg and Deno, registers the helper with Chrome, Edge and Brave, and copies the extension to the Hudhud folder (`%LOCALAPPDATA%\Hudhud\extension`, `~/Library/Application Support/Hudhud/extension` or `~/.local/share/hudhud/extension`).
+1. Run the installer (on Windows `Hudhud-Setup.exe` does it in a window, Arabic or English, and adds Hudhud to *Apps & features*; elsewhere unzip and run the script). It is per-user (no admin), downloads yt-dlp, ffmpeg and Deno, registers the helper with Chrome, Edge and Brave, and copies the extension to the Hudhud folder (`%LOCALAPPDATA%\Hudhud\extension`, `~/Library/Application Support/Hudhud/extension` or `~/.local/share/hudhud/extension`).
 2. A setup page opens: in `chrome://extensions` turn on **Developer mode**, click **Load unpacked** and pick that folder. You only do this once.
 3. **Updates:** when a new release is out, the popup shows **Update now**. The helper downloads the release for your system, checks it against `SHA256SUMS.txt`, replaces the extension folder and itself, and the extension reloads.
 
