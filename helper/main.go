@@ -69,6 +69,7 @@ type Req struct {
 	ClipStart   float64 `json:"clipStart"` // a part of the video only, in seconds (ClipEnd > ClipStart)
 	ClipEnd     float64 `json:"clipEnd"`
 	ClipFast    bool    `json:"clipFast"` // cut at the nearest keyframes (no re-encode; may start a few seconds early)
+	Export      string  `json:"export"`   // "" | whatsapp: an H.264/AAC MP4 small enough to send · reels: the same, cropped to 9:16
 
 	MaxConcurrent int    `json:"maxConcurrent"`
 	HelperOnly    bool   `json:"helperOnly"` // selfUpdate: replace only the helper (Firefox updates the extension itself)
@@ -556,7 +557,7 @@ func info() map[string]any {
 	lim.mu.Unlock()
 	return map[string]any{
 		"version":       Version,
-		"features":      []string{"clip"}, // what this helper can do beyond downloading (the extension checks before offering it)
+		"features":      []string{"clip", "export"}, // what this helper can do beyond downloading (the extension checks before offering it)
 		"ytdlp":         ytdlpVersionQuick(),
 		"ffmpeg":        tool("ffmpeg") != "",
 		"deno":          tool("deno") != "",
@@ -912,6 +913,96 @@ func (q *Req) clip() float64 {
 func secs(f float64) string { return strconv.FormatFloat(f, 'f', 2, 64) }
 
 // clipLabel: " (1.20 - 1.50)" for the file name (no ":" — Windows doesn't allow it)
+// exportLabel names a file made ready to send: "name (WhatsApp).mp4"
+func exportLabel(q *Req) string {
+	switch q.Export {
+	case "whatsapp":
+		return " (WhatsApp)"
+	case "reels":
+		return " (Reels)"
+	}
+	return ""
+}
+
+// exportTargetBytes: what a file "ready to send" should stay under. Messaging apps refuse or
+// re-squeeze bigger videos; 60 MB keeps a few minutes at a good quality.
+const exportTargetBytes = 60 << 20
+
+// exportArgs: ffmpeg's settings for an export of a video that lasts dur seconds
+func exportArgs(mode string, dur float64) []string {
+	kbps := 2500.0
+	if dur > 0 {
+		kbps = min(2500, float64(exportTargetBytes)*8/dur/1000-128)
+	}
+	kbps = max(kbps, 300) // a very long video: past the size goal rather than unwatchable
+	vf := "scale='if(gte(iw,ih),min(1280,iw),-2)':'if(gte(iw,ih),-2,min(1280,ih))',setsar=1"
+	if mode == "reels" {
+		// the middle of the picture, upright 9:16, at 720x1280
+		vf = "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=720:1280,setsar=1"
+	}
+	k := strconv.Itoa(int(kbps))
+	return []string{"-map", "0:v:0", "-map", "0:a:0?", "-vf", vf,
+		"-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-pix_fmt", "yuv420p",
+		"-b:v", k + "k", "-maxrate", strconv.Itoa(int(kbps*1.5)) + "k", "-bufsize", strconv.Itoa(int(kbps*2)) + "k",
+		"-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart"}
+}
+
+// mediaDuration: how long a media file lasts, read from ffmpeg's header line (0 if unknown)
+func mediaDuration(ff, path string) float64 {
+	out, _ := exec.Command(ff, "-hide_banner", "-i", path).CombinedOutput() // "no output file" error: expected
+	if m := durRe.FindStringSubmatch(string(out)); m != nil {
+		h, _ := strconv.ParseFloat(m[1], 64)
+		mi, _ := strconv.ParseFloat(m[2], 64)
+		se, _ := strconv.ParseFloat(m[3], 64)
+		return h*3600 + mi*60 + se
+	}
+	return 0
+}
+
+// exportVideo turns a downloaded video into one ready to send (q.Export), in place of the original
+func exportVideo(q *Req, j *job, video string) (string, error) {
+	ff := tool("ffmpeg")
+	if ff == "" {
+		return "", errors.New("ffmpeg missing")
+	}
+	dir := filepath.Dir(video)
+	dur := mediaDuration(ff, video)
+	tmpOut := filepath.Join(dir, workName(q)+"-export.mp4")
+	args := append([]string{"-y", "-hide_banner", "-i", filepath.Base(video)}, exportArgs(q.Export, dur)...)
+	cmd := exec.Command(ff, append(args, "-progress", "pipe:1", "-nostats", filepath.Base(tmpOut))...)
+	cmd.Dir = dir
+	stdout, stderr, err := startProc(j, cmd)
+	if err != nil {
+		return "", err
+	}
+	errDone := make(chan struct{})
+	go func() { defer close(errDone); readLines(stderr, func(string) {}) }()
+	last := time.Time{}
+	readLines(stdout, func(line string) {
+		k, v, ok := strings.Cut(line, "=")
+		if !ok || (k != "out_time_us" && k != "out_time_ms") || dur <= 0 || time.Since(last) < 400*time.Millisecond {
+			return
+		}
+		us, _ := strconv.ParseFloat(v, 64)
+		last = time.Now()
+		event(q.JobID, "progress", map[string]any{"percent": min(99.0, us/1e6/dur*100), "stage": "export", "speed": "", "eta": ""})
+	})
+	<-errDone
+	if err := waitJob(j, cmd); err != nil {
+		os.Remove(tmpOut)
+		return "", err
+	}
+	dst := strings.TrimSuffix(video, filepath.Ext(video)) + ".mp4"
+	if err := os.Rename(tmpOut, dst); err != nil {
+		os.Remove(tmpOut)
+		return "", err
+	}
+	if dst != video {
+		os.Remove(video)
+	}
+	return dst, nil
+}
+
 func clipLabel(q *Req) string {
 	if q.clip() == 0 {
 		return ""
@@ -1278,6 +1369,15 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 			warning = "subsNotBurned"
 		}
 	}
+	// made ready to send (WhatsApp / Reels): one more pass; if it fails, the download is still there
+	if err == nil && q.Export != "" && !q.Playlist && q.AudioFormat == "" && !q.AudioOnly && len(files) > 0 && !j.isCanceled() {
+		if out, xerr := exportVideo(q, j, files[len(files)-1]); xerr == nil {
+			files[len(files)-1] = out
+		} else if !j.isCanceled() {
+			log.Printf("job %s: export failed: %v", q.JobID, xerr)
+			warning = "exportFailed"
+		}
+	}
 	// the real name: the one asked for, else the video's title; "name (2)" if that file is already there
 	if err == nil && !q.Playlist && len(files) > 0 && !j.isCanceled() {
 		want := name
@@ -1287,7 +1387,7 @@ func runYtdlp(q *Req, j *job, outDir, name string) {
 				want = "video"
 			}
 			if want != "" {
-				want += clipLabel(q)
+				want += clipLabel(q) + exportLabel(q)
 			}
 		}
 		if final, rerr := giveRealName(outDir, workName(q), want, files[len(files)-1]); rerr == nil && final != "" {

@@ -401,6 +401,102 @@
   "jobClipping": {
     "message": "Cutting"
   },
+  "exportWhatsapp": {
+    "message": "Ready for WhatsApp"
+  },
+  "exportWhatsappHint": {
+    "message": "small MP4"
+  },
+  "exportReels": {
+    "message": "Upright for Reels / TikTok"
+  },
+  "jobExportWhatsapp": {
+    "message": "Making it WhatsApp-ready"
+  },
+  "jobExportReels": {
+    "message": "Making it upright (9:16)"
+  },
+  "exportFailed": {
+    "message": "Couldn't make it ready to send (the original video was saved)"
+  },
+  "quickClip": {
+    "message": "Quick clip"
+  },
+  "quickClipTip": {
+    "message": "Save this part of the video that's playing now"
+  },
+  "quickLast": {
+    "message": "Last"
+  },
+  "quickNext": {
+    "message": "Next"
+  },
+  "quickSecShort": {
+    "message": "$1s"
+  },
+  "quickMinShort": {
+    "message": "$1m"
+  },
+  "quickStarted": {
+    "message": "Clipping $1"
+  },
+  "quickAtStart": {
+    "message": "The video is still at its start — play it a bit first"
+  },
+  "quickAtEnd": {
+    "message": "The video is at its end — nothing comes after"
+  },
+  "quickNeedsHelper": {
+    "message": "Clips need the helper. Install it from Hudhud's site"
+  },
+  "quickNoPage": {
+    "message": "Quick clips work on a YouTube, Facebook or Instagram video page"
+  },
+  "cmdQuickClip": {
+    "message": "Clip the last part of the playing video"
+  },
+  "optClipFolder": {
+    "message": "Clips folder"
+  },
+  "optClipFolderDesc": {
+    "message": "Clips and videos made ready to send go here, inside the download folder. Leave it empty to keep them with your other downloads"
+  },
+  "optQuickCustom": {
+    "message": "Extra quick-clip length (seconds)"
+  },
+  "optQuickCustomDesc": {
+    "message": "One more button next to 15, 30 and 60 seconds. 0 = none"
+  },
+  "quickSec_one": {
+    "message": "1 second"
+  },
+  "quickSec_two": {
+    "message": "2 seconds"
+  },
+  "quickSec_few": {
+    "message": "$1 seconds"
+  },
+  "quickSec_many": {
+    "message": "$1 seconds"
+  },
+  "quickSec_other": {
+    "message": "$1 seconds"
+  },
+  "quickMin_one": {
+    "message": "1 minute"
+  },
+  "quickMin_two": {
+    "message": "2 minutes"
+  },
+  "quickMin_few": {
+    "message": "$1 minutes"
+  },
+  "quickMin_many": {
+    "message": "$1 minutes"
+  },
+  "quickMin_other": {
+    "message": "$1 minutes"
+  },
   "subsNotBurned": {
     "message": "Subtitles weren't burned in (the file is next to it)"
   },

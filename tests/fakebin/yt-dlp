@@ -61,7 +61,10 @@ if '--download-sections' in a:  # a clip: yt-dlp hands it to ffmpeg, which rewri
         if stats: sys.stderr.write('frame=%d fps=30 size=%dKiB time=%02d:%02d:%05.2f bitrate=900kbits/s speed=2x\r' % (i*30, i*100, x//3600, x%3600//60, x%60)); sys.stderr.flush()
         time.sleep(0.12)
     sys.stderr.write('\n')
-    open(out, 'wb').write(b'clip')
+    if os.environ.get('HH_FAKE_REAL'):  # a real little video, for passes after the download (export)
+        import shutil; shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sample.mp4'), out)
+    else:
+        open(out, 'wb').write(b'clip')
     print('ARGS ' + ' '.join(a), file=sys.stderr, flush=True)
     say_file(out); sys.exit(0)
 if os.path.exists(out) and '--convert-subs' not in a:  # like yt-dlp: the file is there → skip and say so
@@ -81,6 +84,9 @@ if '--convert-subs' in a:  # subtitles as files: a real video (so ffmpeg can dra
     shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sample.mp4'), out)
     for lang in a[a.index('--sub-langs')+1].split(','):
         open(out[:-4] + '.' + lang + '.srt', 'w', encoding='utf-8').write('1\n00:00:00,000 --> 00:00:02,000\nمرحبا\n')
+elif os.environ.get('HH_FAKE_REAL'):
+    import shutil
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sample.mp4'), out)
 else:
     open(out, 'wb').write(b'fake')
 print('ARGS ' + ' '.join(a), file=sys.stderr, flush=True)

@@ -8,8 +8,8 @@ import { parseRate, cmpVer } from './lib/format.js';
 const $ = (s) => document.querySelector(s);
 const EXAMPLE = [{ match: 'example.com', template: '%hostname - %selector', selector: 'h1', directory: 'Example', maxLength: 80, replace: [{ from: '/\\s*\\|\\s*Example$/', to: '' }] }];
 const BOOL = ['history', 'notifications', 'hlsToMp4', 'subs', 'embedMeta', 'embedThumb', 'clipFast', 'autoUpdate'];
-const TEXT = ['subdir', 'nativeDir', 'defaultEngine', 'rateLimit', 'subLangs', 'template', 'uiLang', 'theme'];
-const NUM = ['maxConcurrent', 'minSizeMB', 'maxLength'];
+const TEXT = ['subdir', 'clipFolder', 'nativeDir', 'defaultEngine', 'rateLimit', 'subLangs', 'template', 'uiLang', 'theme'];
+const NUM = ['maxConcurrent', 'minSizeMB', 'maxLength', 'quickClipCustom'];
 
 let current = {};
 let toastTimer = null;

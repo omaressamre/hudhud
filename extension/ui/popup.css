@@ -275,3 +275,15 @@ select.qsel { appearance: auto; color: var(--hh-text-primary); font-family: inhe
 .trimp .h::before { content: ''; position: absolute; inset: 0 -6px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 .info:focus-visible { outline: 2px solid var(--hh-plum); outline-offset: 2px; border-radius: 6px; }
+
+/* quick clips: the last / next 15 · 30 · 60 s in one click */
+.quick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.quick .qc-ico { display: inline-flex; color: var(--hh-accent-text); }
+.quick .qc-ico svg { width: 16px; height: 16px; }
+.quick .qc-modes { display: inline-flex; border: 1.5px solid var(--hh-border-default); border-radius: 9px; overflow: hidden; }
+.quick .qc-mode { border: 0; background: var(--hh-bg-surface); color: var(--hh-text-secondary); font: inherit; font-size: 12px; padding: 5px 9px; cursor: pointer; }
+.quick .qc-mode.on { background: var(--hh-text-primary); color: var(--hh-bg-surface); font-weight: 600; }
+.quick .qc-dur { border: 1.5px solid var(--hh-border-default); background: var(--hh-bg-surface); color: var(--hh-text-primary); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; padding: 5px 11px; cursor: pointer; }
+.quick .qc-dur:hover { border-color: var(--hh-coral); color: var(--hh-accent-text); }
+.quick .qc-dur:disabled { opacity: .55; cursor: default; }
+.quick button:focus-visible { outline: 2px solid var(--hh-text-primary); outline-offset: 2px; }

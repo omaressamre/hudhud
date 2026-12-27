@@ -18,11 +18,11 @@ async def main():
         o = await ctx.new_page(); await o.goto(f'chrome-extension://{ext}/options.html'); await o.wait_for_timeout(400)
         await o.evaluate(f"chrome.storage.local.get('settings').then(r=>chrome.storage.local.set({{settings:{{...r.settings, nativeDir:'{OUT}', subdir:''}}}}))")
         pg = await ctx.new_page(); await pg.goto('http://www.youtube.com:8765/watch?v=withvideo1'); await pg.wait_for_timeout(2500)
-        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://www.youtube.com:8765/*'}))[0].id)()")
+        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'*://www.youtube.com/*'}))[0].id)()")
         pop = await ctx.new_page(); await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(3500)
         n_dl = await pop.locator('#pageCard .btn-primary').count(); n_sc = await pop.locator('#pageCard .acts .icon-btn[aria-pressed]').count()
         print('  helper works, no scissors:', n_dl, n_sc); fails += n_dl != 1 or n_sc != 0
-        r = await o.evaluate("chrome.runtime.sendMessage({type:'downloadPage', tabId: %d, url:'http://www.youtube.com:8765/watch?v=withvideo1', baseName:'', clip:{start:5, end:20}})" % tab)
+        r = await o.evaluate("chrome.runtime.sendMessage({type:'downloadPage', tabId: %d, url:'*://www.youtube.com/watch?v=withvideo1', baseName:'', clip:{start:5, end:20}})" % tab)
         js = (await o.evaluate("chrome.storage.local.get('jobs')")).get('jobs', [])
         print('  clip refused:', r.get('ok'), (r.get('error') or '')[:60], '· jobs:', len(js)); fails += r.get('ok') is not False or not js == []
         await ctx.close()

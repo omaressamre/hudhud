@@ -356,6 +356,84 @@
   "jobClipping": {
     "message": "Recortando"
   },
+  "exportWhatsapp": {
+    "message": "Listo para WhatsApp"
+  },
+  "exportWhatsappHint": {
+    "message": "MP4 ligero"
+  },
+  "exportReels": {
+    "message": "Vertical para Reels / TikTok"
+  },
+  "jobExportWhatsapp": {
+    "message": "Preparando para WhatsApp"
+  },
+  "jobExportReels": {
+    "message": "Pasando a vertical (9:16)"
+  },
+  "exportFailed": {
+    "message": "No se pudo preparar para enviar (se guardó el video original)"
+  },
+  "quickClip": {
+    "message": "Recorte rápido"
+  },
+  "quickClipTip": {
+    "message": "Guarda esta parte del video que se está reproduciendo"
+  },
+  "quickLast": {
+    "message": "Últimos"
+  },
+  "quickNext": {
+    "message": "Siguientes"
+  },
+  "quickSecShort": {
+    "message": "$1 s"
+  },
+  "quickMinShort": {
+    "message": "$1 min"
+  },
+  "quickStarted": {
+    "message": "Recortando $1"
+  },
+  "quickAtStart": {
+    "message": "El video aún está al principio: reprodúcelo un poco antes"
+  },
+  "quickAtEnd": {
+    "message": "El video está al final: no hay nada después"
+  },
+  "quickNeedsHelper": {
+    "message": "Los recortes necesitan el asistente. Instálalo desde el sitio de Hudhud"
+  },
+  "quickNoPage": {
+    "message": "Los recortes rápidos funcionan en una página de video de YouTube, Facebook o Instagram"
+  },
+  "cmdQuickClip": {
+    "message": "Recortar la última parte del video en reproducción"
+  },
+  "optClipFolder": {
+    "message": "Carpeta de recortes"
+  },
+  "optClipFolderDesc": {
+    "message": "Los recortes y los videos listos para enviar se guardan aquí, dentro de la carpeta de descargas. Déjalo vacío para guardarlos con las demás descargas"
+  },
+  "optQuickCustom": {
+    "message": "Duración extra de recorte rápido (segundos)"
+  },
+  "optQuickCustomDesc": {
+    "message": "Un botón más junto a 15, 30 y 60 segundos. 0 = ninguno"
+  },
+  "quickSec_one": {
+    "message": "1 segundo"
+  },
+  "quickSec_other": {
+    "message": "$1 segundos"
+  },
+  "quickMin_one": {
+    "message": "1 minuto"
+  },
+  "quickMin_other": {
+    "message": "$1 minutos"
+  },
   "subsNotBurned": {
     "message": "Subtítulos no incrustados (el archivo está al lado)"
   },

@@ -12,7 +12,7 @@ import { latestRelease } from './lib/config.js';
 import { formatDiagnostics, browserName } from './lib/diagnostics.js';
 import { friendlyError } from './lib/errors.js';
 import { notesFor } from './lib/changelog.js';
-import { fmtSize, cmpVer } from './lib/format.js';
+import { fmtSize, cmpVer, quickRange } from './lib/format.js';
 
 let i18nReady = initI18n();
 async function tt(key, ...a) { await i18nReady; return t(key, ...a); }
@@ -655,7 +655,46 @@ async function checkUpdateFromMenu() {
 }
 
 // Alt+Shift+V: download this tab's main video without opening the popup, in the quality picked last time
-chrome.commands?.onCommand.addListener((cmd, tab) => { if (cmd === 'download-video') shortcutDownload(tab).catch((e) => toast(t('brand'), e.message)); });
+chrome.commands?.onCommand.addListener((cmd, tab) => {
+  if (cmd === 'download-video') shortcutDownload(tab).catch((e) => toast(t('brand'), e.message));
+  if (cmd === 'quick-clip') quickClipShortcut(tab).catch((e) => toast(t('brand'), e.message));
+});
+
+// Alt+Shift+C: the last (or next) N seconds of the video playing in the tab, as picked last in the popup
+// (30 s before now by default), without opening Hudhud. A YouTube / Facebook / Instagram video page.
+async function quickClipShortcut(tab) {
+  tab = tab?.id ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  await i18nReady;
+  if (!tab?.id || !/^https?:/.test(tab.url || '')) return toast(t('brand'), t('noVideoHere'));
+  const helper = await nativeInfo().catch(() => null);
+  if (!helper || !(helper.features || []).includes('clip')) return toast(t('brand'), t('quickNeedsHelper'));
+  // where the video is now, before asking the helper about it (that takes a few seconds)
+  const v = await chrome.tabs.sendMessage(tab.id, { type: 'video', op: 'get' }, { frameId: 0 }).catch(() => null);
+  if (!v?.ok || !(v.d > 0)) return toast(t('brand'), t('trimNoVideo'));
+  const page = Object.values((await readTab(tab.id)).items || {}).find((i) => i.kind === 'page');
+  if (!page) return toast(t('brand'), t('quickNoPage'));
+  let { duration = 0, variants = [] } = page;
+  if (!page.probed) {
+    toast(t('brand'), t('lookingForVideo'));
+    const data = await probeItem({ tabId: tab.id, itemId: page.id }).catch(() => null);
+    if (!data?.duration) return toast(t('brand'), t('quickNoPage'));
+    duration = data.duration; variants = (data.heights || []).map((height) => ({ height }));
+  }
+  const want = youtubeId(page.url);
+  if (Math.abs(v.d - duration) > 1.5 || (want && want !== youtubeId(v.href))) return toast(t('brand'), t('trimOtherVideo'));
+  const { quickClip = {}, lastQuality = '' } = await chrome.storage.local.get(['quickClip', 'lastQuality']);
+  const mode = quickClip.mode === 'next' ? 'next' : 'last', secs = Number(quickClip.secs) > 0 ? Number(quickClip.secs) : 30;
+  const clip = quickRange(mode, secs, v.t, duration);
+  if (!clip) return toast(t('brand'), t(mode === 'next' ? 'quickAtEnd' : 'quickAtStart'));
+  const best = Math.max(0, ...variants.map((x) => x.height || 0).filter((h) => h <= 1080));
+  await downloadPage({
+    tabId: tab.id, url: page.url, baseName: '', title: page.title || '', clip,
+    height: /^v\d+$/.test(lastQuality) ? Number(lastQuality.slice(1)) : Math.min(1080, best || 1080),
+    ...(/^x:(whatsapp|reels)$/.test(lastQuality) ? { exportAs: lastQuality.slice(2) } : {}),
+  });
+  const n = Math.round(clip.end - clip.start);
+  toast(t('brand'), t('quickStarted', n >= 60 && n % 60 === 0 ? tn('quickMin', n / 60) : tn('quickSec', n)));
+}
 globalThis.hhShortcut = (tab) => shortcutDownload(tab); // tests press the shortcut through this
 async function shortcutDownload(tab) {
   tab = tab?.id ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
@@ -730,8 +769,10 @@ function slimItem(item) {
   return rest;
 }
 
-async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null, incognito: wasPrivate = false, cookieStoreId = undefined }) {
+async function startDownload({ tabId, item, baseName, engineId, variant = 0, audioOnly = false, audioFormat = '', playlist = false, pageUrl, expectBytes = 0, resumeOf = null, subLang = '', subMode = '', clip = null, incognito: wasPrivate = false, cookieStoreId = undefined, exportAs = '' }) {
   if (clip && !(clip.end > clip.start && clip.start >= 0)) clip = null;
+  // ready to send: a video from the helper only (not sound only, not a whole playlist)
+  if (!['whatsapp', 'reels'].includes(exportAs) || audioOnly || audioFormat || playlist) exportAs = '';
   if (clip) {
     engineId = 'native'; // only the helper cuts
     // an older helper would ignore the range and save the whole video as if it were the clip
@@ -760,7 +801,9 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   // اسم فاضي مع yt-dlp = يسمّي بعنوان الفيديو
   const titleMode = engine.id === 'native' && item.kind === 'page' && !String(baseName || '').trim();
   const name = titleMode ? '' : (sanitizeSegment(baseName) || 'video');
-  const relDir = buildRelDir(settings, rule);
+  // clips (and videos made ready to send) go to their own folder inside the downloads folder
+  const relDir = (clip || exportAs) && engine.id === 'native' && String(settings.clipFolder ?? 'Hudhud Clips').trim()
+    ? sanitizeSegment(String(settings.clipFolder ?? 'Hudhud Clips').trim()) : buildRelDir(settings, rule);
   // not enough free space for the expected size: say so now instead of failing halfway
   if (engine.id === 'native' && expectBytes > 0) {
     let free = 0;
@@ -780,10 +823,11 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
     jobId, engine: engine.id, downloadId: null, path, title: name, autoName: titleMode, url: item.url, pageUrl,
     kind: item.kind, playlist,
     mode: engine.id === 'browser' && (item.kind === 'hls' || (item.split && item.audio)) ? 'hls' : undefined,
-    quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : (item.variants?.[variant]?.label || ''),
-    req: { tabId, item: slimItem(item), baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip,
+    quality: audioFormat ? audioFormat.toUpperCase() : audioOnly ? 'AUDIO' : exportAs === 'whatsapp' ? 'WhatsApp' : exportAs === 'reels' ? 'Reels 9:16' : (item.variants?.[variant]?.label || ''),
+    req: { tabId, item: slimItem(item), baseName, engineId: engine.id, variant, audioOnly, audioFormat, playlist, pageUrl, subLang, subMode, clip, ...(exportAs ? { exportAs } : {}),
       ...(incognito ? { incognito: true } : {}), ...(storeId ? { cookieStoreId: storeId } : {}) },
     clip: clip && !playlist ? clip : undefined,
+    exportAs: exportAs || undefined,
     noAudio: false,
     state: 'in_progress', percent: 0, startedAt: Date.now(),
   };
@@ -791,7 +835,7 @@ async function startDownload({ tabId, item, baseName, engineId, variant = 0, aud
   else await updateJobs((jobs) => [job, ...jobs]);
 
   try {
-    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip, tabId, incognito, cookieStoreId: storeId });
+    const res = await engine.download(item, { jobId, path, relDir, baseName: name, variant, pageUrl, settings, audioOnly, audioFormat, playlist, subLang, subMode, clip, exportAs, tabId, incognito, cookieStoreId: storeId });
     if (res.queued) await updateJobs((jobs) => { const j = jobs.find((x) => x.jobId === jobId); if (j) j.queued = true; });
     if (res.downloadId != null) {
       const [d] = await chrome.downloads.search({ id: res.downloadId });
@@ -885,13 +929,13 @@ async function probePage({ tabId }) {
   return { ...r, suggestedName, pageUrl: url };
 }
 
-async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl, subLang = '', subMode = '', clip = null }) {
+async function downloadPage({ tabId, baseName, title = '', expectBytes = 0, height = 0, audioOnly = false, audioFormat = '', playlist = false, url: forcedUrl, subLang = '', subMode = '', clip = null, exportAs = '' }) {
   const url = forcedUrl || await tabUrl(tabId);
   await i18nReady;
   // the title to show in the list until yt-dlp reports it: from the popup, or from an earlier probe of this URL
   const known = title || probeCache.get((await cookieStoreFor(tabId) || '') + '|' + url)?.data?.title || '';
   const item = { kind: 'page', url, title: known, variants: [{ height, label: height ? height + 'p' : t('bestQuality') }] };
-  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode, clip });
+  return startDownload({ tabId, item, baseName, engineId: 'native', variant: 0, audioOnly, audioFormat, playlist, pageUrl: url, expectBytes, subLang, subMode, clip, exportAs });
 }
 
 // أحداث البرنامج المساعد → سجل التحميلات
@@ -919,7 +963,7 @@ function flushProgress() {
 
 onNativeEvent((m) => {
   if (m.event === 'progress') {
-    queueProgress(m.jobId, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip' });
+    queueProgress(m.jobId, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip', exporting: m.stage === 'export' });
     return;
   }
   progressQueue.delete(m.jobId); // a state change: its own write, and no older numbers after it
@@ -934,7 +978,7 @@ const onJobEvent = (m) => updateJobs((jobs) => {
     case 'queued': j.queued = true; break;
     case 'started': j.dir = m.dir; j.queued = false; break;
     case 'progress':
-      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip' });
+      Object.assign(j, { percent: m.percent, speed: m.speed, eta: m.eta, downloaded: m.downloaded, total: m.total, part: m.part, item: m.item, items: m.items, queued: false, burning: m.stage === 'burn', clipping: m.stage === 'clip', exporting: m.stage === 'export' });
       break;
     case 'title':
       // yt-dlp names the file after the video: show that name while it downloads (not for playlists)

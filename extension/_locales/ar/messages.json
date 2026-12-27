@@ -401,6 +401,102 @@
   "jobClipping": {
     "message": "بيقص"
   },
+  "exportWhatsapp": {
+    "message": "جاهز لواتساب"
+  },
+  "exportWhatsappHint": {
+    "message": "MP4 صغير"
+  },
+  "exportReels": {
+    "message": "طولي لريلز وتيك توك"
+  },
+  "jobExportWhatsapp": {
+    "message": "بيجهّز للواتساب"
+  },
+  "jobExportReels": {
+    "message": "بيجهّز الطولي"
+  },
+  "exportFailed": {
+    "message": "ماتجهّزش للإرسال (الفيديو الأصلي اتحفظ)"
+  },
+  "quickClip": {
+    "message": "قص سريع"
+  },
+  "quickClipTip": {
+    "message": "احفظ الجزء ده من الفيديو اللي شغال دلوقتي"
+  },
+  "quickLast": {
+    "message": "آخر"
+  },
+  "quickNext": {
+    "message": "لقدام"
+  },
+  "quickSecShort": {
+    "message": "$1ث"
+  },
+  "quickMinShort": {
+    "message": "$1د"
+  },
+  "quickStarted": {
+    "message": "بيقص $1"
+  },
+  "quickAtStart": {
+    "message": "الفيديو لسه في أوله، شغّله شوية الأول"
+  },
+  "quickAtEnd": {
+    "message": "الفيديو في آخره، مفيش حاجة بعده"
+  },
+  "quickNeedsHelper": {
+    "message": "القص محتاج المساعد. سطّبه من موقع هدهد"
+  },
+  "quickNoPage": {
+    "message": "القص السريع شغال في صفحة فيديو يوتيوب أو فيسبوك أو إنستجرام"
+  },
+  "cmdQuickClip": {
+    "message": "قص آخر جزء من الفيديو اللي شغال"
+  },
+  "optClipFolder": {
+    "message": "فولدر المقاطع"
+  },
+  "optClipFolderDesc": {
+    "message": "المقاطع والفيديوهات الجاهزة للإرسال بتتحفظ هنا جوه فولدر التحميل. سيبه فاضي عشان تتحفظ مع باقي التحميلات"
+  },
+  "optQuickCustom": {
+    "message": "مدة زيادة للقص السريع (ثواني)"
+  },
+  "optQuickCustomDesc": {
+    "message": "زرار زيادة جنب 15 و30 و60 ثانية. 0 يعني من غيره"
+  },
+  "quickSec_one": {
+    "message": "ثانية واحدة"
+  },
+  "quickSec_two": {
+    "message": "ثانيتين"
+  },
+  "quickSec_few": {
+    "message": "$1 ثواني"
+  },
+  "quickSec_many": {
+    "message": "$1 ثانية"
+  },
+  "quickSec_other": {
+    "message": "$1 ثانية"
+  },
+  "quickMin_one": {
+    "message": "دقيقة"
+  },
+  "quickMin_two": {
+    "message": "دقيقتين"
+  },
+  "quickMin_few": {
+    "message": "$1 دقايق"
+  },
+  "quickMin_many": {
+    "message": "$1 دقيقة"
+  },
+  "quickMin_other": {
+    "message": "$1 دقيقة"
+  },
   "subsNotBurned": {
     "message": "الترجمة ماتطبعتش على الفيديو (ملفها جنبه)"
   },

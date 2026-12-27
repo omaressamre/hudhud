@@ -34,7 +34,7 @@ async def main():
         check(not unnamed, 'every settings control has a name:', unnamed)
         pg = await ctx.new_page(); await pg.goto('http://www.youtube.com:8765/watch?v=withvideo1'); await pg.wait_for_timeout(2500)
         await pg.evaluate("document.querySelector('video').currentTime = 40")
-        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://www.youtube.com:8765/*'}))[0].id)()")
+        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'*://www.youtube.com/*'}))[0].id)()")
         pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': 900})
         await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(3500)
         out = await pop.evaluate("""(() => { const c = document.querySelector('#pageCard .page').getBoundingClientRect();

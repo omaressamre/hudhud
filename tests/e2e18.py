@@ -20,7 +20,7 @@ async def main():
         await o.evaluate(f"chrome.storage.local.get('settings').then(r=>chrome.storage.local.set({{settings:{{...r.settings, nativeDir:'{OUT}', subdir:''}}}}))")
         pg = await ctx.new_page(); await pg.goto('http://www.youtube.com:8765/watch?v=withvideo1'); await pg.wait_for_timeout(2500)
         await pg.evaluate("document.querySelector('video').currentTime = 40")
-        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://www.youtube.com:8765/*'}))[0].id)()")
+        tab = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'*://www.youtube.com/*'}))[0].id)()")
         pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': 900})
         await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(3500)
         sc = pop.locator('#pageCard .acts .icon-btn[aria-pressed]')
@@ -101,7 +101,7 @@ async def main():
         check(abs(st[0] - 40) < 0.3 and st[1], 'page video back at 0:40 after closing:', st)
         # a page without a reachable video: no preview, and it says so
         pg2 = await ctx.new_page(); await pg2.goto('http://www.youtube.com:8765/watch?v=plain1'); await pg2.wait_for_timeout(2500)
-        tab2 = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'http://www.youtube.com:8765/watch?v=plain1'}))[0].id)()")
+        tab2 = await sw.evaluate("(async()=> (await chrome.tabs.query({url:'*://www.youtube.com/watch?v=plain1'}))[0].id)()")
         pop2 = await ctx.new_page(); await pop2.set_viewport_size({'width': 380, 'height': 900})
         await pop2.goto(f'chrome-extension://{ext}/popup.html?tabId={tab2}'); await pop2.wait_for_timeout(3500)
         await pop2.locator('#pageCard .acts .icon-btn[aria-pressed]').click(); await pop2.wait_for_timeout(1200)

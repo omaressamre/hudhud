@@ -70,6 +70,12 @@
         "default": "Alt+Shift+V"
       },
       "description": "__MSG_cmdDownload__"
+    },
+    "quick-clip": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "__MSG_cmdQuickClip__"
     }
   }
 }

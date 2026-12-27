@@ -356,6 +356,84 @@
   "jobClipping": {
     "message": "Kesiliyor"
   },
+  "exportWhatsapp": {
+    "message": "WhatsApp için hazır"
+  },
+  "exportWhatsappHint": {
+    "message": "küçük MP4"
+  },
+  "exportReels": {
+    "message": "Reels / TikTok için dikey"
+  },
+  "jobExportWhatsapp": {
+    "message": "WhatsApp için hazırlanıyor"
+  },
+  "jobExportReels": {
+    "message": "Dikey hale getiriliyor (9:16)"
+  },
+  "exportFailed": {
+    "message": "Gönderime hazırlanamadı (orijinal video kaydedildi)"
+  },
+  "quickClip": {
+    "message": "Hızlı kesit"
+  },
+  "quickClipTip": {
+    "message": "Şu an oynayan videonun bu kısmını kaydet"
+  },
+  "quickLast": {
+    "message": "Son"
+  },
+  "quickNext": {
+    "message": "Sonraki"
+  },
+  "quickSecShort": {
+    "message": "$1 sn"
+  },
+  "quickMinShort": {
+    "message": "$1 dk"
+  },
+  "quickStarted": {
+    "message": "$1 kesiliyor"
+  },
+  "quickAtStart": {
+    "message": "Video henüz başında, önce biraz oynat"
+  },
+  "quickAtEnd": {
+    "message": "Video sonunda, sonrasında bir şey yok"
+  },
+  "quickNeedsHelper": {
+    "message": "Kesitler için yardımcı gerekir. Hudhud'un sitesinden kur"
+  },
+  "quickNoPage": {
+    "message": "Hızlı kesit YouTube, Facebook veya Instagram video sayfasında çalışır"
+  },
+  "cmdQuickClip": {
+    "message": "Oynayan videonun son kısmını kes"
+  },
+  "optClipFolder": {
+    "message": "Kesit klasörü"
+  },
+  "optClipFolderDesc": {
+    "message": "Kesitler ve gönderime hazır videolar indirme klasörünün içinde buraya kaydedilir. Diğer indirmelerle kalsın diye boş bırak"
+  },
+  "optQuickCustom": {
+    "message": "Ek hızlı kesit süresi (saniye)"
+  },
+  "optQuickCustomDesc": {
+    "message": "15, 30 ve 60 saniyenin yanına bir düğme daha. 0 = yok"
+  },
+  "quickSec_one": {
+    "message": "1 saniye"
+  },
+  "quickSec_other": {
+    "message": "$1 saniye"
+  },
+  "quickMin_one": {
+    "message": "1 dakika"
+  },
+  "quickMin_other": {
+    "message": "$1 dakika"
+  },
   "subsNotBurned": {
     "message": "Altyazı videoya yakılamadı (dosyası yanında)"
   },

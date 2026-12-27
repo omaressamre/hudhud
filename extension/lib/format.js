@@ -54,3 +54,11 @@ export function cmpVer(a, b) {
   for (let i = 0; i < 4; i++) { const d = (pa[i] ?? 0) - (pb[i] ?? 0); if (d) return d; }
   return 0;
 }
+
+// ───────── quick clips: the last (or next) N seconds of the video, from where it's playing ─────────
+export function quickRange(mode, secs, t, dur) {
+  if (!(secs > 0) || !(dur > 0) || !(t >= 0)) return null;
+  const r10 = (x) => Math.round(x * 10) / 10;
+  const r = mode === 'next' ? { start: r10(t), end: r10(Math.min(dur, t + secs)) } : { start: r10(Math.max(0, t - secs)), end: r10(Math.min(dur, t)) };
+  return r.end - r.start >= 1 ? r : null; // less than a second: at the very start / end of the video
+}

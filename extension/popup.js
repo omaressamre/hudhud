@@ -3,7 +3,7 @@ import { initI18n, applyI18n, applyTheme, t, tn, fmtNum, getLang } from './lib/i
 import { CONFIG, openReleaseAsset, bugReportUrl } from './lib/config.js';
 import { icon, iconEl, mascot } from './ui/icons.js';
 import { friendlyError } from './lib/errors.js';
-import { fmtSize, pickQuality } from './lib/format.js';
+import { fmtSize, pickQuality, quickRange } from './lib/format.js';
 export { fmtSize };
 
 const $ = (s) => document.querySelector(s);
@@ -292,11 +292,14 @@ export function sizeHint(bytes, approx = true) {
   const s = fmtSize(bytes);
   return s ? (approx ? '≈ ' : '') + s : '';
 }
+const maxHeight = (it) => Math.max(0, ...(it.variants || []).map((x) => x.height || 0).filter((h) => h <= 1080));
 function pageOptions(it) {
   const a = it.audioSizes || {};
   const opts = (it.variants?.length ? it.variants : [{ height: 0, label: t('bestQuality') }])
     .map((v) => ({ value: 'v' + (v.height || 0), label: v.height ? `${v.height}p` + (v.height >= 2160 ? ' · 4K' : '') : t('bestQuality'), hint: sizeHint(v.size?.bytes, v.size?.approx), bytes: v.size?.bytes || 0 }));
   if (it.hasAudio !== false) opts.push('-', { value: 'mp3', label: t('audioMp3'), hint: sizeHint(a.mp3), bytes: a.mp3 || 0 }, { value: 'm4a', label: t('audioM4a'), hint: sizeHint(a.m4a, a.approx), bytes: a.m4a || 0 });
+  // ready to send: an MP4 any phone plays, small enough for WhatsApp; or upright 9:16 for Reels / TikTok
+  if (canExport(it)) opts.push('-', { value: 'x:whatsapp', label: t('exportWhatsapp'), hint: t('exportWhatsappHint') }, { value: 'x:reels', label: t('exportReels'), hint: '9:16' });
   return opts;
 }
 
@@ -354,6 +357,7 @@ const parseClock = (v) => {
 /** the page's own video (top frame); null when the page has no Hudhud script yet (opened before install/update) */
 const pageVideo = (m) => chrome.tabs.sendMessage(tabId, { type: 'video', ...m }, { frameId: 0 }).catch(() => null);
 const clipOf = (it) => (trimOpen.has(it.id) ? clips.get(it.id) : null);
+const canExport = (it) => hasNative() && (state?.helperFeatures || []).includes('export') && it.probed && !it.live && !it.isPlaylist;
 const canClip = (it) => hasNative() && (state?.helperFeatures || []).includes('clip') && it.probed && !it.live && !it.isPlaylist && it.duration > 2 && !playlistChecked.get(it.id);
 // the page's video is this one: same YouTube id when there is one, and the same length
 const samePageVideo = (it, r) => {
@@ -590,7 +594,9 @@ function renderPage() {
         type: 'downloadPage', tabId, url: it.url,
         baseName: name.value.trim(), title: it.title || '',
         expectBytes: (it.isPlaylist || playlistChecked.get(it.id)) ? 0 : Math.round((opts.find((o) => o.value === v)?.bytes || 0) * (trim ? (clipOf(it).end - clipOf(it).start) / it.duration : 1)),
-        height: v.startsWith('v') ? Number(v.slice(1)) : 0,
+        // ready to send: from at most 1080p, it's made smaller anyway
+        height: v.startsWith('v') ? Number(v.slice(1)) : v.startsWith('x:') ? Math.min(1080, maxHeight(it) || 1080) : 0,
+        ...(v.startsWith('x:') ? { exportAs: v.slice(2) } : {}),
         audioFormat: v === 'mp3' || v === 'm4a' ? v : '',
         playlist: it.isPlaylist || !!playlistChecked.get(it.id),
         ...(it.subs?.length && v.startsWith('v') && !trim ? { subLang: subChoice(it).lang, subMode: subChoice(it).mode } : {}),
@@ -624,6 +630,7 @@ function renderPage() {
     name,
     el('div', { class: 'acts' }, [q, mp3, trim ? null : subsButton(it), scissors, el('button', { class: 'icon-btn', title: t('more'), html: icon('more'), onclick: () => { openOpts.has(it.id) ? openOpts.delete(it.id) : openOpts.add(it.id); keys.page = ''; renderPage(); } })]),
     trim ? trimPanel(it, cur?.bytes || 0) : null,
+    canClip(it) && !trim ? quickClipRow(it, () => picked.get(it.id), note) : null,
     dlBtn,
   ]);
   out.push(card);
@@ -636,6 +643,45 @@ function renderPage() {
   out.push(note);
   box.replaceChildren(...out);
 }
+// ───────── quick clips: the last (or next) 15 / 30 / 60 s of the page's video, in one click ─────────
+async function quickClip(it, mode, secs, quality, note) {
+  const r = await pageVideo({ op: 'get' });
+  if (!samePageVideo(it, r)) { flash(t(r?.ok ? 'trimOtherVideo' : 'trimNoVideo'), true); return false; }
+  const clip = quickRange(mode, secs, r.t, it.duration);
+  if (!clip) { flash(t(mode === 'next' ? 'quickAtEnd' : 'quickAtStart'), true); return false; }
+  const v = quality || '';
+  try {
+    await send({
+      type: 'downloadPage', tabId, url: it.url, baseName: '', title: it.title || '',
+      height: v.startsWith('v') ? Number(v.slice(1)) : Math.min(1080, maxHeight(it) || 1080),
+      ...(v.startsWith('x:') ? { exportAs: v.slice(2) } : {}),
+      clip,
+    });
+    local.quickClip = { mode, secs };
+    chrome.storage.local.set({ quickClip: local.quickClip });
+    flash(t('quickStarted', quickLabel(Math.round(clip.end - clip.start))));
+    loadJobs();
+    return true;
+  } catch (e) { if (note) { note.className = 'note err'; note.textContent = e.message; } return false; }
+}
+const quickLabel = (n) => n >= 60 && n % 60 === 0 ? tn('quickMin', n / 60) : tn('quickSec', n);
+const quickShort = (n) => n >= 60 && n % 60 === 0 ? t('quickMinShort', n / 60) : t('quickSecShort', n);
+function quickClipRow(it, quality, note) {
+  const last = local.quickClip || { mode: 'last', secs: 30 };
+  let mode = last.mode === 'next' ? 'next' : 'last';
+  const durs = [15, 30, 60];
+  const custom = Number(state.settings.quickClipCustom) || 0;
+  if (custom > 0 && !durs.includes(custom)) durs.push(custom);
+  const seg = (m, label) => el('button', { class: 'qc-mode' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), text: label,
+    onclick: (e) => { mode = m; e.target.parentNode.querySelectorAll('.qc-mode').forEach((b) => { const on = b === e.target; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }); } });
+  return el('div', { class: 'quick', role: 'group', 'aria-label': t('quickClip') }, [
+    el('span', { class: 'qc-ico', html: icon('scissors'), title: t('quickClip') }),
+    el('div', { class: 'qc-modes' }, [seg('last', t('quickLast')), seg('next', t('quickNext'))]),
+    ...durs.map((n) => el('button', { class: 'qc-dur', text: quickShort(n), 'aria-label': quickLabel(n), title: t('quickClipTip'),
+      onclick: async (e) => { const b = e.currentTarget; b.disabled = true; await quickClip(it, mode, n, quality(), note); setTimeout(() => { b.disabled = false; }, 1200); } })),
+  ]);
+}
+
 async function dismissPlaylist(id) {
   const list = [...(local.dismissedPlaylist || []), id].slice(-50);
   await chrome.storage.local.set({ dismissedPlaylist: list });
@@ -1022,7 +1068,7 @@ async function jobView(j) {
   let status = '', detail = '', track = '', cls = '', pctText = '', bPaused = false;
   if (j.state === 'complete') {
     status = t('jobDone'); track = 'done'; cls = 'ok';
-    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? tn('filesN', j.files) : '', j.noAudio ? t('noAudio') : '', j.warning === 'subsNotBurned' ? t('subsNotBurned') : '', j.note].filter(Boolean).join(' · ');
+    detail = [j.quality === 'AUDIO' ? t('audioOnly') : j.quality, j.files > 1 ? tn('filesN', j.files) : '', j.noAudio ? t('noAudio') : '', j.warning === 'subsNotBurned' ? t('subsNotBurned') : '', j.warning === 'exportFailed' ? t('exportFailed') : '', j.note].filter(Boolean).join(' · ');
   } else if (j.state === 'interrupted') {
     status = j.error === 'CANCELED' ? t('jobCanceled') : t('jobStopped'); track = 'error'; cls = 'err';
     detail = j.error === 'CANCELED' ? '' : jobError(j);
@@ -1041,6 +1087,8 @@ async function jobView(j) {
       if (d.paused) { status = t('jobPaused'); track = 'paused'; bPaused = true; }
     }
     pctText = d?.totalBytes > 0 ? pct + '%' : '';
+  } else if (j.exporting) {
+    status = j.exportAs === 'reels' ? t('jobExportReels') : t('jobExportWhatsapp'); pctText = pct + '%';
   } else if (j.clipping) {
     status = t('jobClipping'); pctText = pct + '%';
   } else if (j.burning) {
@@ -1194,7 +1242,7 @@ async function loadState() {
   if (!loadState.trimLoaded) { loadState.trimLoaded = true; loadTrim(); }
 }
 async function loadJobs() {
-  const r = await chrome.storage.local.get(['subMode', 'ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality']);
+  const r = await chrome.storage.local.get(['subMode', 'ackOutcome', 'jobs', 'stats', 'helperUpdate', 'dismissedUpdate', 'dismissedPlaylist', 'justUpdated', 'dismissedMove', 'lastQuality', 'quickClip']);
   // only the new version shows it (the old popup also sees the key just before the reload)
   if (r.justUpdated && r.justUpdated === chrome.runtime.getManifest().version) {
     justUpdated = r.justUpdated;

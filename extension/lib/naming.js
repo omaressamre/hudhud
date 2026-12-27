@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   embedMeta: true,
   embedThumb: false,
   clipFast: false,
+  clipFolder: 'Hudhud Clips', // clips and videos made ready to send go here, inside the downloads folder ('' = the downloads folder itself)
+  quickClipCustom: 0, // seconds: one more quick-clip button besides 15 / 30 / 60 (0 = none)
   rateLimit: '',
   maxConcurrent: 3,
   autoUpdate: true,

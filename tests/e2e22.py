@@ -22,7 +22,7 @@ async def main():
         await o.evaluate(f"chrome.storage.local.get('settings').then(r=>chrome.storage.local.set({{settings:{{...r.settings, nativeDir:'{OUT}', subdir:''}}}}))")
         async def popup_for(url):
             pg = await ctx.new_page(); await pg.goto(url); await pg.wait_for_timeout(3500)  # the helper is asked after 2 s on the page
-            tab = await sw.evaluate(f"(async()=> (await chrome.tabs.query({{url:{json.dumps(url.split('?')[0] + '*')}}}))[0].id)()")
+            tab = await sw.evaluate(f"(async()=> (await chrome.tabs.query({{url:{json.dumps(url.split('?')[0].replace('http://', '*://').replace(':8765', '') + '*')}}}))[0].id)()")
             pop = await ctx.new_page(); await pop.set_viewport_size({'width': 380, 'height': 900})
             await pop.goto(f'chrome-extension://{ext}/popup.html?tabId={tab}'); await pop.wait_for_timeout(3000)
             return pg, tab, pop
