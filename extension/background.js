@@ -32,7 +32,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
     settingsCache = null;
     const o = changes.settings.oldValue || {}, n = changes.settings.newValue || {};
     if (o.uiLang !== n.uiLang) {
-      i18nReady = initI18n(n.uiLang).then(buildMenus);
+      i18nReady = initI18n(n.uiLang);
+      buildMenus(); // waits for i18nReady itself (not chained into it: that would wait on itself)
       chrome.runtime.sendMessage({ target: 'offscreen', type: 'lang' }).catch(() => {});
     }
   }
@@ -107,10 +108,13 @@ async function updateBadge(tabId, cur) {
   await schemeReady;
   const n = pairItems(Object.values(cur.items).filter((i) => !i.pending)).length;
   const active = n > 0;
-  chrome.action.setBadgeText({ tabId, text: active ? String(n) : '' }).catch(() => {});
-  chrome.action.setBadgeBackgroundColor({ tabId, color: '#EE6A4D' }).catch(() => {});
-  chrome.action.setBadgeTextColor?.({ tabId, color: '#FFFFFF' })?.catch?.(() => {});
-  chrome.action.setIcon({ tabId, path: iconPaths(active) }).catch(() => {});
+  // callbacks, not promises: in some browsers (Edge) these don't all return a promise, and a tab
+  // closed meanwhile would show up as an "Unchecked runtime.lastError" on the extensions page
+  const quiet = () => void chrome.runtime.lastError;
+  chrome.action.setBadgeText({ tabId, text: active ? String(n) : '' }, quiet);
+  chrome.action.setBadgeBackgroundColor({ tabId, color: '#EE6A4D' }, quiet);
+  chrome.action.setBadgeTextColor?.({ tabId, color: '#FFFFFF' }, quiet);
+  chrome.action.setIcon({ tabId, path: iconPaths(active) }, quiet);
 }
 async function setScheme(dark) {
   if (dark === darkScheme) return;
@@ -606,16 +610,22 @@ chrome.notifications.onClicked.addListener((id) => {
 });
 
 // ───────────── قايمة كليك يمين ─────────────
-async function buildMenus() {
-  await i18nReady;
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'hh-media', title: t('ctxMedia'), contexts: ['video', 'audio'] });
-    chrome.contextMenus.create({ id: 'hh-link', title: t('ctxLink'), contexts: ['link'] });
-    chrome.contextMenus.create({ id: 'hh-page', title: t('ctxPage'), contexts: ['page'] });
-    chrome.contextMenus.create({ id: 'hh-page-mp3', title: t('ctxPageMp3'), contexts: ['page'] });
+// One build at a time: when two start together (install + language load), both used to clear the
+// menu first and then both create the items, so the second got "duplicate id" errors.
+let menusBuilt = Promise.resolve();
+function buildMenus() {
+  menusBuilt = menusBuilt.then(async () => {
+    await i18nReady;
+    await new Promise((done) => chrome.contextMenus.removeAll(() => { void chrome.runtime.lastError; done(); }));
+    const add = (item) => chrome.contextMenus.create(item, () => void chrome.runtime.lastError);
+    add({ id: 'hh-media', title: t('ctxMedia'), contexts: ['video', 'audio'] });
+    add({ id: 'hh-link', title: t('ctxLink'), contexts: ['link'] });
+    add({ id: 'hh-page', title: t('ctxPage'), contexts: ['page'] });
+    add({ id: 'hh-page-mp3', title: t('ctxPageMp3'), contexts: ['page'] });
     // right-click on the Hudhud icon in the toolbar
-    chrome.contextMenus.create({ id: 'hh-check-update', title: t('checkUpdates'), contexts: ['action'] });
-  });
+    add({ id: 'hh-check-update', title: t('checkUpdates'), contexts: ['action'] });
+  }).catch(() => {});
+  return menusBuilt;
 }
 chrome.runtime.onInstalled.addListener((details) => {
   buildMenus();
