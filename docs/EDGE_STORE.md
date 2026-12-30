@@ -85,8 +85,8 @@ How to test without the helper:
 2. Play the video. The Hudhud icon shows a count. Open the popup and click Download. The file is saved to the Downloads folder.
 
 How to test with the helper (optional, for YouTube, HLS, clips and MP3):
-1. Download the Windows package from https://github.com/omaressamre/hudhud/releases/latest and run install.bat. It installs the helper (yt-dlp, ffmpeg) for the current user only. No admin rights are needed.
-2. Restart Edge and open a YouTube video. The popup shows qualities, MP3 and a scissors button to save a part.
+1. Download Hudhud-Setup.exe from https://github.com/omaressamre/hudhud/releases/latest and run it. It installs the helper (yt-dlp, ffmpeg) for the current user only. No admin rights are needed.
+2. Restart Edge and open a YouTube video. The popup shows qualities, MP3, a scissors button to save a part, and quick-clip buttons (last / next 15, 30 or 60 seconds).
 
 The helper is a separate open-source program (GPL), disclosed in the description. The extension talks to it through native messaging only.
 
