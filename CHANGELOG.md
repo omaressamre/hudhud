@@ -4,6 +4,20 @@ Each version has an English and an Arabic list. The release workflow publishes t
 version it releases as the GitHub release notes (`scripts/changelog.mjs`), and the update banner in
 the extension shows the first points of it. Keep each point short and written for users.
 
+## 0.16.0 — 2026-12-30
+
+### English
+- Quick clips: on a video page, save the last or the next 15, 30 or 60 seconds (or your own length) in one click, or with the Alt+Shift+C shortcut while you watch. Clips go to a "Hudhud Clips" folder.
+- Ready to send: "Ready for WhatsApp" makes a small MP4 that WhatsApp takes, and "Upright for Reels / TikTok" makes a 9:16 video.
+- Windows: a new installer with a window, Hudhud-Setup.exe, in Arabic or English, showing each step, and listed in Apps & features.
+- No more warnings on the extensions page after a reload.
+
+### العربية
+- القص السريع: من صفحة الفيديو احفظ آخر أو الجاي 15 أو 30 أو 60 ثانية (أو المدة اللي تحددها) بضغطة واحدة، أو بالاختصار Alt+Shift+C وإنت بتتفرج. المقاطع بتتحفظ في فولدر «Hudhud Clips».
+- جاهز للإرسال: «جاهز لواتساب» بيعمل MP4 صغير يتبعت على واتساب، و«طولي لريلز وتيك توك» بيعمل فيديو واقف 9:16.
+- ويندوز: برنامج تسطيب جديد بشاشات، Hudhud-Setup.exe، عربي أو إنجليزي، بيبيّن كل خطوة، وبيظهر في Apps & features.
+- مفيش تحذيرات تاني في صفحة الإضافات بعد الـ Reload.
+
 ## 0.15.1 — 2026-12-19
 
 ### English

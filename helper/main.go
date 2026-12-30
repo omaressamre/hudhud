@@ -38,7 +38,7 @@ import (
 	"unicode/utf8"
 )
 
-const Version = "0.15.1"
+const Version = "0.16.0"
 
 type Req struct {
 	ID        string   `json:"id"`
